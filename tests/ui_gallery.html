@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>タギロン UI ギャラリー（確認用）</title>
+<!--
+  U10 レビュー用の確認ページ。src は読み込むだけで変更しない。
+  使い方: ブラウザで tests/ui_gallery.html を開き、右上のセレクトで部品・画面を切り替える。
+  URL で直接指定: ui_gallery.html?view=tiles  （&shot=1 でツールバーを隠す＝スクショ用）
+  tests/fake_session.js があればそれを使い、無ければこのページ内の簡易 fake session を使う。
+-->
+<script>
+(function () {
+  var CSS = ['00_base', '01_core', '05_home', '10_tile', '20_cards', '30_memo', '40_game', '45_pass', '50_declare', '80_practice_extras'];
+  CSS.forEach(function (n) {
+    document.write('<link rel="stylesheet" href="../src/ui/' + n + '.css" onerror="window.__galMissing.push(\'src/ui/' + n + '.css\')">');
+  });
+})();
+window.__galMissing = window.__galMissing || [];
+window.__galErrors = [];
+window.addEventListener('error', function (e) { window.__galErrors.push(String(e.message) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+window.addEventListener('unhandledrejection', function (e) { window.__galErrors.push('promise: ' + (e.reason && e.reason.message || e.reason)); });
+</script>
+<style>
+  /* ギャラリー専用（gal- 接頭辞）。アプリのCSSより後に読む */
+  .gal-bar { position: fixed; top: 4px; right: 4px; z-index: 99999; display: flex; gap: 4px; align-items: center;
+    background: rgba(0,0,0,.75); color: #fff; font: 12px/1.2 sans-serif; padding: 4px 6px; border-radius: 8px; }
+  .gal-bar select { font-size: 12px; max-width: 160px; }
+  .gal-shot .gal-bar { display: none; }
+  .gal-wrap { height: 100%; overflow: auto; padding: 12px; box-sizing: border-box; }
+  .gal-h { font: bold 13px sans-serif; color: var(--text, #eee); opacity: .7; margin: 14px 0 6px; }
+  .gal-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  .gal-err { color: #ff8a80; font: 12px monospace; white-space: pre-wrap; }
+  .gal-swatch { width: 64px; height: 40px; border-radius: 6px; border: 1px solid #fff3; font: 10px sans-serif;
+    display: flex; align-items: flex-end; padding: 2px; color: #fff; text-shadow: 0 0 2px #000; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="gal-bar"><span>GALLERY</span><select id="galSel" aria-label="表示する部品・画面"></select></div>
+
+<script>
+(function () {
+  var ENGINE = ['tiles', 'cards', 'game', 'solver', 'ai'].map(function (n) { return '../src/engine/' + n + '.js'; });
+  var UIJS = ['01_core', '02_sound', '05_home', '10_tile', '20_cards', '30_memo', '40_game', '45_pass', '50_declare', '60_result', '70_rules', '80_practice_extras']
+    .map(function (n) { return '../src/ui/' + n + '.js'; });
+  var list = ENGINE.concat(['./fake_session.js'], UIJS);
+  function next(i) {
+    if (i >= list.length) return window.__galInit();
+    var s = document.createElement('script');
+    s.src = list[i];
+    s.onload = function () { next(i + 1); };
+    s.onerror = function () { if (list[i].indexOf('fake_session') < 0) window.__galMissing.push(list[i].replace('../', '')); next(i + 1); };
+    document.body.appendChild(s);
+  }
+  window.addEventListener('DOMContentLoaded', function () { next(0); });
+})();
+</script>
+
+<script>
+window.__galInit = function () {
+  var TG = window.TG = window.TG || {};
+  var UI = TG.UI = TG.UI || {};
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('shot')) document.documentElement.classList.add('gal-shot');
+  var app = document.getElementById('app');
+
+  // ---------- 小道具 ----------
+  function el(tag, cls, kids) {
+    var e = document.createElement(tag); if (cls) e.className = cls;
+    [].concat(kids || []).forEach(function (k) { if (k == null) return; e.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); });
+    return e;
+  }
+  function safe(label, fn) {
+    try { var r = fn(); return r && r.nodeType ? r : (r && r.el && r.el.nodeType ? r.el : el('div', 'gal-err', label + ': Node を返さない (' + typeof r + ')')); }
+    catch (e) { console.error(label, e); window.__galErrors.push(label + ': ' + e.message); return el('div', 'gal-err', label + ': ' + e.message); }
+  }
+  function has(fnName) { return typeof UI[fnName] === 'function'; }
+  function wrap(kids) { app.innerHTML = ''; var w = el('div', 'gal-wrap', kids); app.appendChild(w); return w; }
+  var T = function (n, c) { return { n: n, c: c }; };
+  var HAND5 = [T(0, 'R'), T(2, 'B'), T(5, 'Y'), T(7, 'R'), T(9, 'B')];
+  var HAND4 = [T(1, 'B'), T(3, 'R'), T(6, 'R'), T(8, 'B')];
+  var noop = function () {};
+
+  // ---------- TG.Net スタブ（実装班の物が無い時だけ） ----------
+  if (!TG.Net) {
+    var lobbyFns = [];
+    TG.Net = {
+      _stub: true,
+      host: function (name) { setTimeout(function () { lobbyFns.forEach(function (f) { f({ players: [{ name: name || 'あなた', isCPU: false, connected: true }, { name: 'ゆうき', isCPU: false, connected: false }, { name: 'CPU（ふつう）', isCPU: true, connected: true }], isHost: true, code: '482913' }); }); }, 50); return Promise.resolve({ code: '482913' }); },
+      join: function () { return Promise.resolve(); },
+      onLobby: function (fn) { lobbyFns.push(fn); },
+      addCPU: noop, removeSeat: noop, start: function () { return new Promise(noop); }, onStart: noop, leave: noop
+    };
+  }
+
+  // ---------- fake session（tests/fake_session.js が無い時） ----------
+  function makeSession(opt) {
+    if (opt.useFake && TG.FakeSession && typeof TG.FakeSession.create === 'function') return TG.FakeSession.create(opt);
+    var np = opt.numPlayers || 2, seed = opt.seed || 7;
+    var names = ['あなた', 'CPU みどり', 'CPU あおい', 'CPU きいろ'];
+    var st = TG.Game.create({ numPlayers: np, seed: seed, players: names.slice(0, np).map(function (n, i) { return { name: n, isCPU: i > 0, cpuLevel: 'normal' }; }) });
+    st.turn = 0;
+    // 数手進める（質問ログを作る）
+    var steps = opt.steps == null ? 4 : opt.steps;
+    for (var k = 0; k < steps && st.phase !== 'over'; k++) {
+      var acts = TG.Game.legalActions(st, st.turn).filter(function (a) { return a.type === 'ask'; });
+      if (!acts.length) break;
+      st = TG.Game.apply(st, acts[(k * 3) % acts.length]);
+    }
+    st.turn = 0;
+    if (opt.over) {
+      st.phase = 'over'; st.result = { type: 'win', winners: [0] };
+      st.log.push({ type: 'declare', by: 0, correct: true, guessKey: TG.Tiles.handKey(np === 2 ? st.players[1].hand : st.center) });
+    }
+    var subs = [];
+    var mode = opt.mode || 'cpu';
+    return {
+      mode: mode, numPlayers: np,
+      viewerIdx: function () { return 0; },
+      getView: function () { return st.phase === 'over' ? JSON.parse(JSON.stringify(st)) : TG.Game.viewFor(st, 0); },
+      isMyTurn: function () { return st.turn === 0 && st.phase !== 'over'; },
+      act: function (a) {
+        try { st = TG.Game.apply(st, a); } catch (e) { return Promise.reject(e); }
+        var last = st.log[st.log.length - 1];
+        subs.forEach(function (f) { f({ type: 'log', entry: last }); f({ type: 'update' }); if (st.phase === 'over') f({ type: 'over' }); });
+        return Promise.resolve();
+      },
+      subscribe: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (x) { return x !== fn; }); }; },
+      candidates: function () { try { return TG.Solver.candidates(TG.Game.viewFor(st, 0), 0); } catch (e) { return null; } },
+      targetCount: function () { return np === 4 ? 4 : 5; },
+      targetLabel: function () { return np === 2 ? '相手の手' : '中央のタイル'; },
+      rematch: function () { UI.toast && UI.toast('（ギャラリー）もう一戦'); },
+      leave: function () { UI.toast && UI.toast('（ギャラリー）退出'); }
+    };
+  }
+
+  // ---------- 各ビュー ----------
+  var VIEWS = {};
+  VIEWS.status = function () {
+    var miss = window.__galMissing.slice();
+    var apis = ['h', 'register', 'show', 'modal', 'toast', 'tile', 'hiddenTile', 'handRow', 'questionCard', 'fieldRow', 'answerText', 'showAnswers', 'memoPad', 'declareDialog'];
+    var vars = ['--bg', '--panel', '--text', '--accent', '--red', '--blue', '--yellow', '--radius', '--gap', '--font'];
+    var cs = getComputedStyle(document.documentElement);
+    wrap([
+      el('div', 'gal-h', '読み込めなかったファイル'), el('div', 'gal-err', miss.length ? miss.join('\n') : '（なし）'),
+      el('div', 'gal-h', 'JS エラー'), el('div', 'gal-err', window.__galErrors.length ? window.__galErrors.join('\n') : '（なし）'),
+      el('div', 'gal-h', 'コアAPI / 部品API'),
+      el('div', 'gal-row', apis.map(function (a) { return el('span', 'gal-swatch', (typeof UI[a] === 'function' ? 'OK ' : 'NG ') + a); })),
+      el('div', 'gal-h', 'CSS変数'),
+      el('div', 'gal-row', vars.map(function (v) { var val = cs.getPropertyValue(v).trim(); var s = el('div', 'gal-swatch', v + ' ' + (val || '未定義')); if (/^#|rgb|hsl/.test(val)) s.style.background = val; return s; })),
+      el('div', 'gal-h', 'fake session: ' + (TG.FakeSession ? 'tests/fake_session.js' : 'ギャラリー内蔵') + ' / TG.Net: ' + (TG.Net._stub ? 'スタブ' : '実物'))
+    ]);
+  };
+  VIEWS.tiles = function () {
+    if (!has('tile')) return wrap(el('div', 'gal-err', 'TG.UI.tile がありません'));
+    var all = (TG.Tiles && TG.Tiles.ALL) || HAND5;
+    wrap([
+      el('div', 'gal-h', 'tile size l（全20枚）'), el('div', 'gal-row', all.map(function (t, i) { return safe('tile', function () { return UI.tile(t, { size: 'l' }); }); })),
+      el('div', 'gal-h', 'size m / pos 付き / selected / faded'),
+      el('div', 'gal-row', HAND5.map(function (t, i) { return safe('tile', function () { return UI.tile(t, { size: 'm', pos: i + 1, selected: i === 1, faded: i === 3, onClick: noop }); }); })),
+      el('div', 'gal-h', 'size s'), el('div', 'gal-row', HAND5.map(function (t) { return safe('tile', function () { return UI.tile(t, { size: 's' }); }); })),
+      el('div', 'gal-h', 'hiddenTile'),
+      el('div', 'gal-row', ['s', 'm', 'l'].map(function (s, i) { return safe('hiddenTile', function () { return UI.hiddenTile({ pos: i + 1, size: s, label: i === 2 ? '?' : undefined }); }); })),
+      el('div', 'gal-h', 'handRow 自分（5枚, showPos）'), safe('handRow', function () { return UI.handRow(HAND5, { count: 5, size: 'l', showPos: true }); }),
+      el('div', 'gal-h', 'handRow 裏向き（5枚, onClickPos）'), safe('handRow', function () { return UI.handRow(null, { count: 5, size: 'm', showPos: true, onClickPos: function (p) { UI.toast && UI.toast(p + '番目'); } }); }),
+      el('div', 'gal-h', 'handRow 4人戦（4枚, s）'), safe('handRow', function () { return UI.handRow(HAND4, { count: 4, size: 's', showPos: true }); })
+    ]);
+  };
+  VIEWS.cards = function () {
+    if (!has('questionCard')) return wrap(el('div', 'gal-err', 'TG.UI.questionCard がありません'));
+    var ids = []; for (var i = 1; i <= 21; i++) ids.push(i);
+    wrap([
+      el('div', 'gal-h', 'fieldRow（場6枚。タップで選択→確認）'),
+      safe('fieldRow', function () { return UI.fieldRow([1, 8, 10, 15, 16, 21], { onPick: function (id, p) { UI.toast && UI.toast('onPick ' + id + ' / ' + p); } }); }),
+      el('div', 'gal-h', 'questionCard 全21枚'),
+      el('div', 'gal-row', ids.map(function (id) { return safe('questionCard', function () { return UI.questionCard(id, { onClick: noop, disabled: id === 21 }); }); })),
+      el('div', 'gal-h', 'compact'),
+      el('div', 'gal-row', [3, 10, 15].map(function (id) { return safe('questionCard', function () { return UI.questionCard(id, { compact: true }); }); })),
+      el('div', 'gal-h', 'answerText'),
+      el('div', '', [[9, null, [2, 4]], [9, null, []], [10, 1, [1]], [15, null, [[1, 2], [4, 5]]], [8, null, '5以上'], [6, null, 23], [21, null, 1]].map(function (a) {
+        return el('div', '', '#' + a[0] + ' → ' + (has('answerText') ? (function () { try { return UI.answerText(a[0], a[1], a[2]); } catch (e) { return 'ERR ' + e.message; } })() : '(answerText なし)'));
+      }))
+    ]);
+  };
+  VIEWS.answers = function () {
+    wrap(el('div', 'gal-h', 'showAnswers（モーダル）'));
+    if (!has('showAnswers')) return app.appendChild(el('div', 'gal-err', 'TG.UI.showAnswers がありません'));
+    var players = [{ name: 'あなた' }, { name: 'CPU みどり' }, { name: 'CPU あおい' }];
+    UI.showAnswers({ type: 'ask', by: 0, cardId: 15, param: null, answers: { 0: [[1, 2]], 1: [], 2: [[3, 4], [4, 5]].slice(0, 1) } }, players);
+  };
+  VIEWS.memo = function () {
+    if (!has('memoPad')) return wrap(el('div', 'gal-err', 'TG.UI.memoPad がありません'));
+    var s = makeSession({ numPlayers: 2, steps: 6 });
+    var m = safe('memoPad', function () { return UI.memoPad({ targetCount: 5, getCands: function () { return s.candidates(); }, storageKey: 'gal-memo' }); });
+    app.innerHTML = ''; app.appendChild(m);
+  };
+  VIEWS.declare = function () {
+    wrap(el('div', 'gal-h', 'declareDialog（モーダル）'));
+    if (!has('declareDialog')) return app.appendChild(el('div', 'gal-err', 'TG.UI.declareDialog がありません'));
+    UI.declareDialog({ count: 5, cands: [{ hand: HAND5, weight: 2 }, { hand: [T(0, 'B'), T(2, 'B'), T(5, 'Y'), T(7, 'R'), T(9, 'B')], weight: 1 }], onSubmit: function (h) { UI.toast && UI.toast('宣言 ' + TG.Tiles.handKey(h)); } });
+  };
+  VIEWS.modal = function () {
+    wrap(el('div', 'gal-h', 'modal / toast'));
+    if (has('modal')) UI.modal({ title: 'ほんとうに宣言しますか？', body: el('p', '', '外れると、このゲームではもう宣言できません。'), actions: [{ label: 'やめる', onClick: noop }, { label: '宣言する！', primary: true, onClick: noop }] });
+    if (has('toast')) UI.toast('トーストの表示テストです', 60000);
+  };
+  function screen(name, params) { return function () { if (!has('show')) return wrap(el('div', 'gal-err', 'TG.UI.show がありません')); try { UI.show(name, params || {}); } catch (e) { window.__galErrors.push('show ' + name + ': ' + e.message); wrap(el('div', 'gal-err', 'show(' + name + ') ' + e.message)); } }; }
+  VIEWS['scr-home'] = screen('home');
+  VIEWS['scr-setup-cpu'] = screen('setup', { mode: 'cpu' });
+  VIEWS['scr-setup-hotseat'] = screen('setup', { mode: 'hotseat' });
+  VIEWS['scr-setup-practice'] = screen('setup', { mode: 'practice' });
+  VIEWS['scr-setup-online'] = screen('setup', { mode: 'online' });
+  VIEWS['scr-lobby'] = function () { screen('lobby', {})(); TG.Net._stub && TG.Net.host('あなた'); };
+  VIEWS['scr-rules'] = screen('rules');
+  VIEWS['scr-pass'] = screen('pass', { name: 'ゆうき', onReady: function () { UI.toast && UI.toast('onReady'); } });
+  VIEWS['scr-game2'] = function () { screen('game', { session: makeSession({ numPlayers: 2, steps: 4 }) })(); };
+  VIEWS['scr-game4'] = function () { screen('game', { session: makeSession({ numPlayers: 4, steps: 6 }) })(); };
+  VIEWS['scr-game-practice'] = function () { screen('game', { session: makeSession({ numPlayers: 2, steps: 2, mode: 'practice' }) })(); };
+  VIEWS['scr-game-fake'] = function () { screen('game', { session: makeSession({ useFake: true, numPlayers: 2, mode: 'cpu', seed: 3 }) })(); };
+  VIEWS['scr-game-hotseat3'] = function () { screen('game', { session: makeSession({ useFake: true, numPlayers: 3, mode: 'hotseat', seed: 5 }) })(); };
+  VIEWS['scr-result'] = function () { screen('result', { session: makeSession({ numPlayers: 2, steps: 5, over: true }) })(); };
+  VIEWS['scr-result3'] = function () { screen('result', { session: makeSession({ numPlayers: 3, steps: 5, over: true }) })(); };
+
+  var sel = document.getElementById('galSel');
+  Object.keys(VIEWS).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o); });
+  function go(k) {
+    document.querySelectorAll('.core-modal, .core-toast, [class*="modal"], [class*="toast"]').forEach(function (n) { if (!app.contains(n) && !n.closest('.gal-bar')) n.remove(); });
+    try { VIEWS[k](); } catch (e) { window.__galErrors.push(k + ': ' + e.message); console.error(e); }
+    sel.value = k;
+    window.__galReady = k;
+  }
+  sel.onchange = function () { history.replaceState(null, '', '?view=' + sel.value); go(sel.value); };
+  window.__galViews = Object.keys(VIEWS);
+  window.__galGo = go;
+  go(VIEWS[qs.get('view')] ? qs.get('view') : 'status');
+};
+</script>
+</body>
+</html>

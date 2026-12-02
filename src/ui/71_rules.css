@@ -1,0 +1,68 @@
+/* QA2: あそびかた画面の上書き（rules-*） */
+.rules-screen .rules-p, .rules-screen .rules-ul li, .rules-screen .rules-card-q,
+.rules-screen .rules-card-why, .rules-screen .rules-box-title { text-wrap: pretty; line-break: strict; }
+.rules-screen .rules-title { text-wrap: balance; }
+
+/* 本文＋「続きあり」ボタン */
+.rules-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rules-body > .rules-content { flex: 1; min-height: 0; }
+.rules-more {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 0;
+  font-size: 13px; font-weight: 800; white-space: nowrap;
+  background: rgba(20,26,46,.92); color: var(--h-accent, #f2c230) !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.45), 0 0 0 1px rgba(242,194,48,.45);
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.rules-more.is-on { opacity: 1; pointer-events: auto; }
+.rules-anim { padding-bottom: 52px; }
+
+/* タイル列：9枚が1行に収まるよう幅に合わせて縮める */
+.rules-tiles {
+  container-type: inline-size; flex-wrap: nowrap; gap: 3px;
+  --tile-s-w: min(34px, calc((100cqi - 24px) / 9)); --tile-s-h: auto;
+  --tile-s-num: clamp(14px, calc(min(34px, (100cqi - 24px) / 9) * .62), 22px);
+}
+.rules-tiles > * { flex: 0 1 auto; min-width: 0; }
+.rules-tile-hid { --c: #3a4466; color: #c9d1ef; }
+
+/* 2人の図 */
+.rules-duo { display: flex; flex-direction: column; gap: 6px; }
+.rules-duo-side { display: flex; flex-direction: column; gap: 4px; }
+.rules-cap { font-size: 12.5px; font-weight: 700; opacity: .85; }
+.rules-cap-mid { color: var(--h-accent, #f2c230); opacity: 1; margin: -2px 0 4px; }
+
+/* 流れ図 */
+.rules-flow { display: flex; flex-direction: column; align-items: stretch; }
+.rules-flow-step { display: flex; gap: 8px; align-items: flex-start; background: rgba(255,255,255,.05); border-radius: 10px; padding: 8px 10px; }
+.rules-flow-no {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--h-accent, #f2c230); color: #2a2000; font-weight: 900; font-size: 13px; margin-top: 2px;
+}
+.rules-flow-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rules-flow-body .rules-p { font-size: 14px; line-height: 1.6; }
+.rules-flow-arrow { text-align: center; font-size: 12px; line-height: 1.4; color: var(--h-accent, #f2c230); opacity: .8; }
+.rules-say {
+  align-self: flex-start; background: #fffaf0; color: #1b2033; font-weight: 800; font-size: 14px;
+  padding: 6px 12px; border-radius: 14px 14px 14px 4px; line-height: 1.5;
+}
+
+/* カード一覧 */
+.rules-card-no { font-size: 14px; }
+.rules-card-a { font-size: 14px; margin-top: 3px; }
+.rules-card-why { font-size: 12.5px; color: #5d5546; line-height: 1.5; margin-top: 1px; }
+.rules-mark { font-size: 12px; padding: 1px 7px; white-space: nowrap; }
+.rules-sticky .rules-p { font-size: 13.5px; }
+@media (min-width: 700px) {
+  .rules-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+
+/* 低い画面ではタブを少し詰める（タップ44pxは維持） */
+@media (max-height: 700px) {
+  .rules-tabs { gap: 4px; }
+  .rules-tab { padding: 4px 2px; }
+  .rules-title { font-size: 17px; }
+  .rules-nav { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .rules-more { transition: none; } }
+.rules-nw { white-space: nowrap; }

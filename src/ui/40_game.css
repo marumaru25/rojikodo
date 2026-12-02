@@ -1,0 +1,374 @@
+/* 40_game.css — ゲーム画面（U6） */
+.game {
+  height: 100%; max-height: 100dvh; width: 100%; max-width: 960px; margin: 0 auto;
+  /* スマホは縦1列の flex。場/メモ/ログのパネルだけが伸び縮みし、ほかは中身の高さ */
+  display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+  padding: 6px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  gap: 6px;
+  color: var(--text, #f3f0e6); font-family: var(--font, system-ui, sans-serif);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.game * { box-sizing: border-box; }
+.game > * { flex: 0 0 auto; min-width: 0; }
+:where(.game) button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.game img, .game svg { -webkit-user-drag: none; pointer-events: none; }
+
+/* 上部バー */
+.game-top { grid-area: top; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.game-turn {
+  flex: 1; font-weight: 800; font-size: 17px; padding: 6px 12px; border-radius: 999px;
+  background: var(--panel, #1e2742); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.game-turn-mine { background: var(--accent, #f2c230); color: #1b1b1b; box-shadow: 0 0 0 3px rgba(242,194,48,.25); }
+.game-deck { font-size: 13px; opacity: .9; white-space: nowrap; }
+.game-badge-off { background: #7a2a2a; color: #ffd9d9; font-size: 11px; padding: 3px 8px; animation: game-dot 1.4s infinite; }
+.game-deck b { font-size: 16px; }
+.game-deck-ico { margin-right: 2px; }
+.game-menu-btn {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 20px;
+  background: var(--panel, #1e2742);
+}
+
+/* ヒント（2行まで折り返す。途中で切らない） */
+.game-hint {
+  grid-area: hint; display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.35;
+  padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,.06); overflow: hidden;
+}
+.game-hint-ico { flex: 0 0 auto; }
+.game-hint-text {
+  flex: 0 1 auto; min-width: 0; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  word-break: normal; overflow-wrap: anywhere; line-break: strict;
+}
+.game-dots { flex: 0 0 auto; }
+.game-hud { grid-area: hud; display: flex; flex-direction: column; }
+.game-hud > * { width: 100%; }
+.game-hint-mine { background: rgba(242,194,48,.16); color: #fff3c4; font-weight: 700; }
+.game-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.game-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; animation: game-dot 1s infinite; }
+.game-dots i:nth-child(2) { animation-delay: .2s; } .game-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes game-dot { 50% { opacity: 1; } }
+
+/* 相手 */
+.game-opps { grid-area: opps; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.game-opp {
+  display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px;
+  background: var(--panel, #1e2742); border: 2px solid transparent; transition: border-color .3s, opacity .3s;
+}
+.game[data-np="2"] .game-opp { flex-direction: column; align-items: stretch; padding: 6px 8px; }
+.game-opp-turn { border-color: var(--accent, #f2c230); }
+.game-opp-out { opacity: .5; }
+.game-opp-out .game-opp-name { text-decoration: line-through; }
+.game-opp-head { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; flex: 0 0 auto; max-width: 42%; }
+.game[data-np="2"] .game-opp-head { max-width: none; }
+.game-opp-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-opp-target { margin-left: auto; font-size: 11px; opacity: .7; }
+.game-opp > :last-child { min-width: 0; }
+.game-badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.14); white-space: nowrap; font-weight: 700; }
+.game-badge-turn { background: var(--accent, #f2c230); color: #1b1b1b; }
+.game-badge-out { background: #7a2a2a; color: #ffd9d9; }
+.game-badge-new { background: var(--red, #e0443e); color: #fff; }
+
+/* 3〜4人戦の相手: 横並びのチップ（場のカードの高さを確保するため1段に収める） */
+.game-opps-chips { flex-direction: row; gap: 6px; }
+.game-chip {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px;
+  padding: 4px 6px; border-radius: 10px; background: var(--panel, #1e2742);
+  border: 2px solid transparent; transition: border-color .3s, opacity .3s;
+}
+.game-chip-head { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; }
+.game-chip-foot { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.game-chip-foot .game-badge { margin-left: auto; }
+.game-minis { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+.game-mini {
+  width: 13px; height: 18px; border-radius: 3px; display: grid; place-items: center;
+  font-style: normal; font-size: 10px; font-weight: 900; color: #fff; line-height: 1;
+}
+.game-mini-back { background: #3a4466; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.game-mini-R { background: var(--red, #e0443e); } .game-mini-B { background: var(--blue, #2f6fe0); }
+.game-mini-Y { background: var(--yellow, #f2c230); color: #222; }
+
+/* 中央 */
+.game-center {
+  grid-area: center; padding: 6px 8px; border-radius: 12px; text-align: center;
+  background: rgba(242,194,48,.08); border: 2px dashed rgba(242,194,48,.45);
+}
+.game-center-label { font-size: 12px; font-weight: 700; margin-bottom: 2px; color: #fff3c4; }
+.game-center > :last-child { display: flex; justify-content: center; }
+
+.game-last { grid-area: last; font-size: 12px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.game-last-btn {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent; position: relative;
+  padding: 2px 52px 2px 4px; min-height: 24px;
+}
+.game-last-more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 11px; opacity: .8; }
+
+/* パネル共通 */
+.game-panel {
+  position: relative; min-height: 0; display: flex; flex-direction: column;
+  background: var(--panel, #1e2742); border-radius: var(--radius, 14px); padding: 6px 8px; overflow: hidden;
+}
+.game-panel-title { display: flex; align-items: baseline; gap: 6px; font-weight: 800; font-size: 13px; margin-bottom: 4px; flex: 0 0 auto; }
+.game-panel-title small { font-weight: 400; opacity: .6; font-size: 11px; }
+.game-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.game-empty { padding: 14px 8px; text-align: center; font-size: 14px; opacity: .8; line-height: 1.6; }
+
+/* スマホ: 場・メモ・ログは同じ場所にタブで切替（このパネルだけが残りの高さを使う） */
+.game-panel-field { grid-area: panel; }
+.game > .game-panel-field, .game-side > .game-panel { flex: 1 1 0; min-height: 0; }
+.game-side { display: contents; }
+.game-side > .game-panel { grid-area: panel; }
+.game[data-tab="field"] .game-panel-memo, .game[data-tab="field"] .game-panel-log,
+.game[data-tab="memo"] .game-panel-field, .game[data-tab="memo"] .game-panel-log,
+.game[data-tab="log"] .game-panel-field, .game[data-tab="log"] .game-panel-memo { display: none; }
+
+/* 場: 6枚を必ずパネル内に収める（高さに合わせて 2列×3段 ⇔ 3列×2段） */
+.game-field-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  container-type: size; container-name: gamefield;
+}
+.game-field-body > .card-field {
+  height: 100%; min-height: 0; gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+}
+.game-field-body > .card-field > .card-q { min-height: 0; }
+@container gamefield (max-height: 230px) {
+  .game-field-body > .card-field { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  /* 3列のときは種類の文字（アイコンで分かる）を省いて本文に場所をゆずる */
+  .game-field-body .card-compact { padding: 4px 6px; gap: 2px; }
+  .game-field-body .card-compact .card-kind { display: none; }
+  .game-field-body .card-compact .card-badge { margin-left: auto; font-size: 12px; padding: 1px 5px; }
+  .game-field-body .card-compact .card-text { font-size: 12px; line-height: 1.25; }
+}
+@container gamefield (min-width: 560px) {
+  .game-field-body > .card-field { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
+.game-locked .game-field-body { pointer-events: none; opacity: .45; filter: saturate(.6); }
+.game-lock-msg {
+  position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%);
+  background: rgba(10,14,28,.88); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  white-space: nowrap; pointer-events: none;
+}
+
+/* ログ */
+.game-log { display: flex; flex-direction: column; gap: 6px; }
+.game-log-item { padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 13px; line-height: 1.4; }
+.game-log-new { box-shadow: inset 3px 0 0 var(--red, #e0443e); }
+.game-log-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.game-log-no { opacity: .5; font-size: 11px; }
+.game-log-q { margin: 2px 0; word-break: auto-phrase; overflow-wrap: anywhere; text-wrap: pretty; }
+.game-log-ans { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.game-log-ans li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 4px; border-radius: 6px; }
+.game-log-ans li span { opacity: .75; }
+.game-log-ans b { color: #fff3c4; text-align: right; }
+.game-log-me { background: rgba(255,255,255,.06); }
+.game-log-ok { background: rgba(60,170,90,.22); }
+.game-log-ng { background: rgba(224,68,62,.16); }
+
+/* 自分 */
+.game-me { grid-area: me; padding: 6px 8px; border-radius: 12px; background: rgba(255,255,255,.04); text-align: center; }
+.game-me-label { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.game-me-label small { font-weight: 400; opacity: .55; }
+.game-me > :last-child { display: flex; justify-content: center; }
+.game-me-out { opacity: .6; }
+
+/* 宣言 */
+.game-act { grid-area: act; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.game-declare {
+  min-height: 48px; border: 0; border-radius: 14px; font-size: 18px; font-weight: 900; letter-spacing: .05em;
+  background: var(--red, #e0443e); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.35);
+  transition: transform .15s, opacity .2s;
+}
+.game-declare:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.game-declare:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.game-declare-hot:not(:disabled) { animation: game-pulse 1.2s ease-in-out infinite; }
+@keyframes game-pulse { 50% { box-shadow: 0 0 0 6px rgba(224,68,62,.35), 0 3px 0 rgba(0,0,0,.35); } }
+.game-act-note { text-align: center; font-size: 11px; opacity: .65; }
+
+.game-last-chance .game-hint { background: rgba(224,68,62,.25); color: #fff; }
+.game-last-chance .game-turn-mine { background: var(--red, #e0443e); color: #fff; }
+
+/* タブ */
+.game-tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.game-tab {
+  min-height: 44px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 700;
+  background: var(--panel, #1e2742); opacity: .75;
+}
+.game-tab-on { opacity: 1; background: var(--accent, #f2c230); color: #1b1b1b; }
+
+.game-confirm, .game-menu p { font-size: 14px; line-height: 1.6; margin: 0; }
+.game-error { padding: 40px 16px; text-align: center; }
+
+/* 部品が無いときの簡易表示 */
+.game-fb-row, .game-fb-field { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.game-fb-slot { display: flex; flex-direction: column; align-items: center; font-size: 10px; }
+.game-fb-tile { width: 30px; height: 40px; border-radius: 7px; display: grid; place-items: center; font-weight: 900; font-size: 18px; color: #fff; }
+.game-fb-R { background: var(--red, #e0443e); } .game-fb-B { background: var(--blue, #2f6fe0); }
+.game-fb-Y { background: var(--yellow, #f2c230); color: #222; } .game-fb-back { background: #3a4466; color: #8892b0; }
+.game-fb-card { width: calc(50% - 4px); min-height: 48px; border: 0; border-radius: 10px; background: #f4efe1; color: #222 !important; font-size: 12px; padding: 4px; }
+
+/* 低い画面: 余白を詰める（タイルは JS 側で1段小さく） */
+.game-short { gap: 4px; padding-top: 4px; }
+.game-short .game-me { padding: 3px 8px; }
+.game-short .game-center { padding: 3px 8px; }
+.game-short .game-center-label { font-size: 12px; line-height: 1.2; margin-bottom: 0; }
+.game-short .game-me-label { margin-bottom: 0; }
+.game-short .game-me-label small { display: none; }
+.game-short[data-np="2"] .game-opp { padding: 3px 8px; gap: 2px; }
+/* とても低い画面（〜600px）: 見出しを省いて場のカードを優先 */
+.game-tiny .game-panel-field .game-panel-title, .game-tiny .game-me-label, .game-tiny .game-center-label { display: none; }
+.game-tiny .game-hud .px-hud-best { display: none; }
+.game-tiny .game-hud .px-hud { padding-top: 2px; padding-bottom: 2px; }
+.game-tiny .game-top { min-height: 40px; }
+.game-tiny .game-turn { font-size: 15px; padding: 5px 10px; }
+.game-tiny .game-hint { font-size: 12px; padding: 4px 8px; }
+.game-tiny .game-tab { min-height: 40px; font-size: 13px; }
+@media (max-height: 720px) {
+  .game-last { display: none; }
+  .game-declare { min-height: 44px; font-size: 16px; }
+  .game-tab { min-height: 40px; }
+  .game-act-note { display: none; }
+}
+
+/* PC: 2カラム（左: 手牌・場・宣言 / 右: メモ・ログ） */
+@media (min-width: 760px) {
+  .game {
+    display: grid; padding: 10px 14px; gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top top" "hint hint" "hud side" "opps side" "center side" "last side" "panel side" "me side" "act side";
+  }
+  .game-last { display: block; }
+  .game-act-note { display: block; }
+  .game-tabs { display: none; }
+  .game-side { display: flex; flex-direction: column; gap: 8px; grid-area: side; min-height: 0; }
+  .game-side > .game-panel { display: flex !important; grid-area: auto; }
+  .game-side > .game-panel-memo { flex: 3 1 0; }
+  .game-side > .game-panel-log { flex: 2 1 0; }
+  .game .game-panel-field { display: flex !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game *, .game { animation: none !important; transition: none !important; }
+}
+
+/* ==== 最終調整（見た目レビュー visual2.md #2〜#7 反映） ==== */
+/* 小さい画面の3〜4人戦: メモ/ログ表示中は相手の列を隠して方眼を全部見せる */
+@media (max-height: 700px) {
+  .game[data-np="3"][data-tab="memo"] .game-opps,
+  .game[data-np="4"][data-tab="memo"] .game-opps,
+  .game[data-np="3"][data-tab="log"] .game-opps,
+  .game[data-np="4"][data-tab="log"] .game-opps { display: none; }
+  .game .memo-list { max-height: 48px; overflow-y: auto; overscroll-behavior: contain; }
+}
+.game .memo-grid { --memo-row: clamp(18px, 3.2dvh, 32px); }
+/* 共有カードの金枠が切れないように */
+.game-field-body > .card-field { padding: 3px; }
+/* 3〜4人戦は全カードが共有なのでバッジは出さない */
+.game[data-np="3"] .card-badge, .game[data-np="4"] .card-badge { display: none; }
+/* PC/タブレットでカードが間延びしない */
+.game-field-body > .card-field { align-content: start; }
+.game-field-body > .card-field > .card-q { max-height: 140px; }
+/* 「あなたの番」は縁取りにして、押してほしいボタンを目立たせる */
+.game-turn { flex: 0 1 auto; max-width: 360px; }
+
+/* ==== メモタブはスクロールなしで全部見える（スマホ） ==== */
+@media (max-width: 759px) {
+  /* メモを見ている間は、ほかの情報をしまって方眼に高さを全部あげる */
+  .game[data-tab="memo"] .game-hint,
+  .game[data-tab="memo"] .game-hud,
+  .game[data-tab="memo"] .game-opps,
+  .game[data-tab="memo"] .game-center,
+  .game[data-tab="memo"] .game-last,
+  .game[data-tab="memo"] .game-me { display: none !important; }
+  .game[data-tab="memo"] .game-panel-memo .game-scroll { overflow: hidden; display: flex; flex-direction: column; }
+  .game[data-tab="memo"] .memo-pad { flex: 1 1 0; min-height: 0; max-width: none; }
+  .game[data-tab="memo"] .memo-grid {
+    flex: 1 1 0; min-height: 0;
+    grid-template-rows: auto repeat(10, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .game[data-tab="memo"] .memo-mini { font-size: clamp(11px, 2.6dvh, 20px); }
+  .game[data-tab="memo"] .memo-list { max-height: 64px; }
+}
+
+/* ==== 最終QA（QA3）: 文字の大きさ・配置・低い画面の見やすさ ==== */
+/* メニューは右端に（親指で押しやすく、位置が毎回同じ） */
+.game-deck { margin-left: auto; }
+/* 小さすぎる文字を 12px 以上に */
+.game-badge { font-size: 12px; padding: 1px 6px; line-height: 1.35; }
+.game-badge-off { font-size: 12px; }
+.game-last-more, .game-act-note, .game-log-no, .game-opp-target, .game-panel-title small { font-size: 12px; }
+.game-mini { width: 14px; height: 19px; font-size: 11px; }
+.game-opp-target::before { content: '← '; }
+/* ヒントは日本語の途中で変に折り返さない */
+.game-hint-text { word-break: keep-all; overflow-wrap: anywhere; }
+/* 「考え中…」はカードの文字を隠さないよう見出しの右に */
+.game-lock-msg { left: auto; right: 8px; top: 5px; transform: none; padding: 3px 10px; font-size: 12px; }
+
+/* 低い画面: 場の見出し＝直前の出来事（だれが何を聞いて、何と答えたか） */
+.game-title-last {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; margin: 0 0 4px; padding: 2px 4px;
+  border: 0; border-radius: 8px; background: rgba(255,255,255,.06); text-align: left; font-weight: 400; font-size: 12px;
+}
+.game-title-last-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game-title-last-txt b { color: #fff3c4; }
+.game-title-last small { flex: 0 0 auto; }
+.game-locked .game-title-last { padding-right: 4px; }
+/* 見出しが「直前」のときは「考え中」の札を出さない（上のバーとヒントで分かる） */
+.game-panel-field:has(.game-title-last) .game-lock-msg { display: none; }
+
+/* 低い画面の2人戦: 相手は1段（名前｜手）にして場のカードに高さをゆずる */
+.game-short[data-np="2"] .game-opp { flex-direction: row; align-items: center; gap: 8px; padding: 3px 8px; }
+.game-short[data-np="2"] .game-opp-head { flex-direction: column; align-items: flex-start; gap: 2px; max-width: 34%; flex: 0 1 auto; }
+.game-short[data-np="2"] .game-opp-target { margin-left: 0; flex-basis: 100%; }
+.game-short[data-np="2"] .game-opp-head { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 4px; }
+.game-short[data-np="2"] .game-opp-head .game-badge-turn { display: none; }
+.game-short[data-np="2"] .game-opp-target::before { content: ''; }
+.game-short[data-np="2"] .game-opp-target::after { content: ' →'; }
+.game-short[data-np="2"] .game-opp > :last-child { flex: 1 1 auto; display: flex; justify-content: center; }
+
+/* 場のカードが低いときは種類の見出し（アイコン）を省いて、質問文を全部見せる */
+@container gamefield (max-height: 300px) {
+  .game-field-body .card-compact .card-head { display: none; }
+  .game-field-body .card-compact { justify-content: center; padding: 4px 7px; }
+  .game-field-body .card-compact .card-text { -webkit-line-clamp: 4; line-clamp: 4; }
+}
+/* 直前の行は2行まで出す（3〜4人戦は答えが長い） */
+.game-last-btn {
+  white-space: normal; min-height: 32px; padding-top: 3px; padding-bottom: 3px; line-height: 1.35;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  word-break: normal; overflow-wrap: anywhere;
+}
+.game-title-last { min-height: 26px; }
+@media (max-height: 720px) { .game-last, .game-last-btn { display: none; } }
+.game-me-label small { font-size: 12px; }
+/* 相手チップ: 札が隣にはみ出さない */
+.game-chip { overflow: hidden; }
+.game-chip-head .game-opp-name { min-width: 0; flex: 0 1 auto; }
+.game-chip-head .game-badge { flex: 0 0 auto; }
+.game-chip-head .game-badge-turn, .game-chip-head .game-badge-out { margin-left: auto; }
+.game-opps-chips[data-n="3"] .game-badge-cpu,
+.game-opps-chips .game-chip-head:has(.game-badge-turn, .game-badge-out) .game-badge-cpu { display: none; }
+@media (min-width: 760px) {
+  .game-opps-chips .game-chip-head:has(.game-badge-turn, .game-badge-out) .game-badge-cpu { display: inline; }
+  /* メモは中身の高さ（凡例まで見える）、ログが残りを使う */
+  .game-side > .game-panel-memo { flex: 0 1 auto; }
+  .game-side > .game-panel-log { flex: 1 1 0; min-height: 140px; }
+}
+
+/* 山札の数字の桁が変わってもボタン位置が動かない */
+.game-deck { font-variant-numeric: tabular-nums; min-width: 4.8em; text-align: right; }
+.game-menu-now { margin-top: 6px !important; font-weight: 700; }
+/* QA10: 見た目は低いままでも、タップできる範囲は 44px 以上に（低い画面のタブ・直前の行） */
+.game-tab { position: relative; }
+.game-tab::before { content: ""; position: absolute; inset: -3px -3px; }
+.game-title-last, .game-last-btn { position: relative; }
+.game-title-last::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
+.game-last-btn::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
+@media (min-height: 721px) { .game-last-btn { min-height: 44px; padding-top: 6px; padding-bottom: 6px; } }

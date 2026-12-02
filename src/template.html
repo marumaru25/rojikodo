@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1324">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ロジコード">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="数字タイルの推理ゲーム「ロジコード」。CPU対戦・同じ端末で対戦・オンライン・1人練習。">
+<title>ロジコード</title>
+<!-- build.js が各CSSを <style>…</style> で包んで差し込む（ここを <style> で囲まないこと） -->
+<!--CSS-->
+<script>
+/* ページを「アプリ」として固定する最小ガード（入力欄だけは選択・長押しOK） */
+(function () {
+  function editable(t) {
+    if (!t || t.nodeType !== 1) t = t && t.parentElement;
+    return !!(t && t.closest && t.closest('input, textarea, [contenteditable="true"]'));
+  }
+  document.addEventListener('contextmenu', function (e) { if (!editable(e.target)) e.preventDefault(); });
+  document.addEventListener('selectstart', function (e) { if (!editable(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { if (!editable(e.target)) e.preventDefault(); });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) {
+    document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  /* ピンチ拡大を防ぐ（2本指以上の移動） */
+  document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+})();
+</script>
+<!-- オンライン対戦用（非同期）。読み込み結果を 'tg-peer' イベントで知らせる（05_home が「準備中…」から切り替える） -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" async onload="window.TG_PEER_READY=true;try{window.dispatchEvent(new Event('tg-peer'))}catch(e){}" onerror="window.TG_PEER_FAILED=true;try{window.dispatchEvent(new Event('tg-peer'))}catch(e){}"></script>
+</head>
+<body>
+<div id="app" role="application" aria-label="ロジコード"></div>
+<noscript><p class="core-noscript">このゲームを遊ぶには JavaScript をオンにしてください。</p></noscript>
+<!--JS-->
+</body>
+</html>

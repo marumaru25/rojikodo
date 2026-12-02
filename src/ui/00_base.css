@@ -1,0 +1,499 @@
+/* ==========================================================================
+   00_base.css — ロジコード 共通の土台（U1 アートディレクター）
+   テーマ: 「夜の書斎で解く推理」— 深い紺の夜、ランプの真鍮色、生成りの紙。
+   他のCSSは必ずここの変数を使う。色の直書きは避ける。
+   ========================================================================== */
+
+:root {
+  /* ---- 夜（背景） ---- */
+  --bg:          #141a2e;   /* 基本の夜色（契約色） */
+  --bg-deep:     #0b1020;   /* 画面の四隅・最も暗い所 */
+  --bg-lift:     #1c2440;   /* 少し明るい夜（帯・ヘッダ） */
+
+  /* ---- パネル（すりガラスの夜） ---- */
+  --panel:        rgba(30, 38, 66, .78);
+  --panel-solid:  #1e2642;
+  --panel-line:   rgba(214, 190, 140, .16);  /* 真鍮の細い縁 */
+  --panel-line-strong: rgba(214, 190, 140, .34);
+
+  /* ---- 紙（質問カード・メモ） ---- */
+  --paper:       #f3ead6;   /* 生成り */
+  --paper-2:     #e8dcc0;   /* 紙の影側 */
+  --ink:         #2a2438;   /* 紙の上の文字（墨の紫紺） */
+  --ink-soft:    #6b6275;
+
+  /* ---- 文字 ---- */
+  --text:        #ece6d8;   /* 夜の上の本文（真っ白にしない） */
+  --text-soft:   #a9a6b8;   /* 補足・ヒント */
+  --text-faint:  #6f7290;   /* 無効・番号 */
+
+  /* ---- アクセント（ランプの真鍮） ---- */
+  --accent:      #e2b45c;
+  --accent-hi:   #f4d08a;
+  --accent-lo:   #b0843a;
+  --accent-ink:  #2a1d08;   /* アクセント上の文字 */
+  --glow:        rgba(242, 196, 110, .35);
+
+  /* ---- タイル（契約色） ---- */
+  --red:     #e0443e;
+  --red-hi:  #ff7a6e;
+  --red-lo:  #a82a26;
+  --blue:    #2f6fe0;
+  --blue-hi: #6ea0ff;
+  --blue-lo: #1c48a3;
+  --yellow:    #f2c230;
+  --yellow-hi: #ffe27a;
+  --yellow-lo: #c0901a;
+  --tile-ink:  #ffffff;      /* 赤・青タイルの数字 */
+  --tile-ink-y:#3a2a00;      /* 黄タイルの数字 */
+  --tile-back: #2a3358;      /* 伏せタイル */
+
+  /* ---- 状態色 ---- */
+  --ok:     #5fc98a;   /* 正解・できる */
+  --ng:     #ef6b6b;   /* 不正解・脱落 */
+  --info:   #7fb2ff;   /* 案内 */
+  --turn:   var(--accent);  /* 手番の人 */
+
+  /* ---- 形 ---- */
+  --radius:    16px;   /* パネル・モーダル */
+  --radius-sm: 10px;   /* ボタン・チップ */
+  --radius-xs: 6px;    /* メモのマス */
+  --radius-pill: 999px;
+  --tile-radius: 22%;  /* タイルは大きさに比例 */
+
+  /* ---- 余白（4の倍数） ---- */
+  --gap:    12px;
+  --gap-xs: 4px;
+  --gap-s:  8px;
+  --gap-l:  16px;
+  --gap-xl: 24px;
+
+  /* ---- 影 ---- */
+  --shadow-1: 0 1px 0 rgba(255,255,255,.05) inset, 0 2px 6px rgba(0,0,0,.28);
+  --shadow-2: 0 1px 0 rgba(255,255,255,.06) inset, 0 8px 24px rgba(0,0,0,.38);
+  --shadow-3: 0 18px 48px rgba(0,0,0,.55);
+  --shadow-paper: 0 1px 0 rgba(255,255,255,.7) inset, 0 -2px 0 rgba(0,0,0,.06) inset, 0 4px 12px rgba(0,0,0,.35);
+
+  /* ---- 文字 ---- */
+  --font: "Hiragino Maru Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", "YuGothic", "Meiryo", "Noto Sans JP", system-ui, sans-serif;
+  --font-title: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "BIZ UDPMincho", serif;
+  --font-num: "Avenir Next", "Segoe UI", "Roboto", "Helvetica Neue", "Hiragino Sans", sans-serif;
+  --fs-xs: 11px;
+  --fs-s:  13px;
+  --fs-m:  15px;   /* 本文 */
+  --fs-l:  18px;   /* 見出し */
+  --fs-xl: 24px;
+  --fs-title: clamp(34px, 11vw, 56px);
+
+  /* ---- 動き ---- */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-pop: cubic-bezier(.3, 1.4, .5, 1);
+  --t-fast: 160ms;
+  --t:      260ms;
+  --t-slow: 400ms;
+
+  /* ---- 寸法 ---- */
+  --tap: 44px;            /* 最小タップ寸法 */
+  --maxw: 960px;          /* PCの最大幅 */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* ---- 重なり順 ---- */
+  --z-screen: 1;
+  --z-header: 10;
+  --z-modal: 100;
+  --z-pass: 200;
+  --z-toast: 300;
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   リセット
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+img, svg, canvas { display: block; max-width: 100%; -webkit-user-drag: none; user-drag: none; }
+ul, ol { list-style: none; }
+a { color: var(--accent-hi); text-decoration: none; }
+h1, h2, h3, h4 { font-weight: 700; line-height: 1.3; }
+[hidden] { display: none !important; }
+
+/* ==========================================================================
+   アプリとして固定（スクロール禁止・長押し選択禁止）
+   ========================================================================== */
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;      /* 古いブラウザ用 */
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html, body, body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body * { -webkit-user-drag: none; }
+html { touch-action: manipulation; }
+button, [role="button"], a, label, .btn { touch-action: manipulation; }
+
+/* 入力欄だけは選択・長押しOK */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--fs-m);
+  line-height: 1.6;
+  color: var(--text);
+  background-color: var(--bg-deep);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "palt" 1;   /* 和文を少し詰める */
+  letter-spacing: .02em;
+}
+
+/* ==========================================================================
+   背景: 夜空のグラデーション ＋ 星屑 ＋ 紙のざらつき（画像なし）
+   ========================================================================== */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+/* 夜空: 上からランプの灯り、下へ沈む紺 */
+body::before {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(226,180,92,.16) 0%, rgba(226,180,92,0) 55%),
+    radial-gradient(90% 70% at 100% 100%, rgba(47,111,224,.12) 0%, rgba(47,111,224,0) 60%),
+    radial-gradient(80% 60% at 0% 90%, rgba(224,68,62,.07) 0%, rgba(224,68,62,0) 60%),
+    linear-gradient(180deg, var(--bg-lift) 0%, var(--bg) 45%, var(--bg-deep) 100%);
+}
+/* 星屑と細い格子（推理ノートの方眼をうっすら） */
+body::after {
+  opacity: .55;
+  background:
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1px 1px at 78% 9%,  rgba(255,255,255,.45), transparent 60%),
+    radial-gradient(1.5px 1.5px at 63% 27%, rgba(255,236,200,.5), transparent 60%),
+    radial-gradient(1px 1px at 33% 41%, rgba(255,255,255,.3), transparent 60%),
+    radial-gradient(1px 1px at 89% 52%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1px 1px at 7% 66%,  rgba(255,255,255,.25), transparent 60%),
+    radial-gradient(1.5px 1.5px at 46% 8%,  rgba(255,255,255,.4), transparent 60%),
+    repeating-linear-gradient(0deg,  rgba(214,190,140,.035) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(214,190,140,.035) 0 1px, transparent 1px 28px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.6) 55%, rgba(0,0,0,.15) 100%);
+          mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.6) 55%, rgba(0,0,0,.15) 100%);
+}
+
+/* ==========================================================================
+   #app: 画面の器（safe-area 込みで1画面に収める）
+   ========================================================================== */
+#app {
+  position: relative;
+  z-index: var(--z-screen);
+  height: 100%;
+  width: 100%;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding:
+    calc(var(--safe-t) + var(--gap-s))
+    calc(var(--safe-r) + var(--gap))
+    calc(var(--safe-b) + var(--gap-s))
+    calc(var(--safe-l) + var(--gap));
+}
+/* 画面のルート要素は残りの高さを全部使う（各班は min-height:0 を忘れずに） */
+#app > * { flex: 1 1 auto; min-height: 0; }
+
+.core-noscript { position: relative; z-index: 1; padding: 24px; text-align: center; }
+
+/* ==========================================================================
+   タイポ ユーティリティ
+   ========================================================================== */
+.t-title {
+  font-family: var(--font-title);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.1;
+  color: var(--accent-hi);
+  text-shadow: 0 0 18px var(--glow), 0 2px 0 rgba(0,0,0,.4);
+}
+.t-head { font-size: var(--fs-l); font-weight: 700; letter-spacing: .04em; }
+.t-sub  { font-size: var(--fs-s); color: var(--text-soft); }
+.t-hint { font-size: var(--fs-s); color: var(--text-soft); line-height: 1.5; }
+.t-hint::before { content: "💡 "; }
+.t-num  { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: 0; }
+.t-accent { color: var(--accent-hi); }
+.t-ok { color: var(--ok); }
+.t-ng { color: var(--ng); }
+.t-center { text-align: center; }
+
+/* 真鍮の飾り罫（見出しの下などに） */
+.rule-line {
+  height: 1px;
+  border: 0;
+  margin: var(--gap-s) 0;
+  background: linear-gradient(90deg, transparent, var(--panel-line-strong) 20%, var(--panel-line-strong) 80%, transparent);
+}
+
+/* ==========================================================================
+   ボタン
+   .btn          … 標準（夜色のふち付き）
+   .btn-primary  … その画面で一番押してほしい1つだけ（真鍮）
+   .btn-ghost    … 戻る・キャンセル・補助
+   .btn-danger   … 取り返しのつかない操作（退出など）
+   サイズ: .btn-lg（ホームの大ボタン）/ .btn-sm（チップ的な補助。高さは44pxを保つ）
+   .btn-block    … 横いっぱい
+   ========================================================================== */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-s);
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-line-strong);
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)), var(--panel-solid);
+  color: var(--text);
+  font-size: var(--fs-m);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease),
+              background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), opacity var(--t-fast);
+}
+.btn:active { transform: translateY(1px) scale(.98); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.btn:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 2px; }
+@media (hover: hover) {
+  .btn:hover { border-color: var(--accent); }
+}
+
+.btn-primary {
+  border-color: var(--accent-hi);
+  background: linear-gradient(180deg, var(--accent-hi) 0%, var(--accent) 55%, var(--accent-lo) 100%);
+  color: var(--accent-ink);
+  text-shadow: 0 1px 0 rgba(255,255,255,.35);
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 -2px 0 rgba(0,0,0,.12) inset, 0 6px 18px var(--glow);
+}
+@media (hover: hover) {
+  .btn-primary:hover { filter: brightness(1.06); }
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-soft);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .btn-ghost:hover { color: var(--text); background: rgba(255,255,255,.05); border-color: transparent; }
+}
+.btn-ghost:active { background: rgba(255,255,255,.08); }
+
+.btn-danger {
+  border-color: rgba(239,107,107,.5);
+  color: var(--ng);
+  background: rgba(239,107,107,.08);
+}
+
+.btn-lg { min-height: 56px; padding: 14px 22px; font-size: var(--fs-l); border-radius: 14px; }
+.btn-sm { padding: 8px 12px; font-size: var(--fs-s); }
+.btn-block { display: flex; width: 100%; }
+.btn-icon { padding: 0; width: var(--tap); }
+
+.btn:disabled, .btn[aria-disabled="true"], .btn.is-disabled {
+  opacity: .4;
+  pointer-events: none;
+  filter: grayscale(.4);
+  box-shadow: none;
+}
+
+/* 選択中（数字選びのトグル等） */
+.btn.is-selected, .btn[aria-pressed="true"] {
+  border-color: var(--accent-hi);
+  background: rgba(226,180,92,.18);
+  color: var(--accent-hi);
+  box-shadow: 0 0 0 1px var(--accent-hi) inset;
+}
+
+/* 横並びのボタン列 */
+.btn-row { display: flex; gap: var(--gap-s); }
+.btn-row > .btn { flex: 1 1 0; }
+
+/* ==========================================================================
+   パネル
+   ========================================================================== */
+.panel {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--panel-line);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 40%),
+    var(--panel);
+  -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-2);
+  padding: var(--gap);
+}
+/* 角の真鍮の小さな飾り（上品に1か所だけ） */
+.panel-deco::after {
+  content: "";
+  position: absolute;
+  top: 8px; right: 8px;
+  width: 14px; height: 14px;
+  border-top: 1.5px solid var(--accent-lo);
+  border-right: 1.5px solid var(--accent-lo);
+  border-radius: 0 4px 0 0;
+  opacity: .7;
+  pointer-events: none;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  font-size: var(--fs-s);
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--accent);
+  margin-bottom: var(--gap-s);
+}
+/* 紙のパネル（質問カード・答えの紙など） */
+.panel-paper {
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0,0,0,.08);
+  background:
+    repeating-linear-gradient(0deg, rgba(120,90,40,.035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+  color: var(--ink);
+  box-shadow: var(--shadow-paper);
+}
+
+/* ==========================================================================
+   パネル内スクロール（ページはスクロールしない。ここだけ）
+   親に高さの上限があること（flex なら min-height:0）。
+   ========================================================================== */
+.scroll-y {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214,190,140,.3) transparent;
+  /* 端が切れていることを伝えるフェード */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+  padding-block: 6px;
+}
+.scroll-y::-webkit-scrollbar { width: 6px; }
+.scroll-y::-webkit-scrollbar-thumb { background: rgba(214,190,140,.3); border-radius: 3px; }
+.scroll-y::-webkit-scrollbar-track { background: transparent; }
+
+/* ==========================================================================
+   小物
+   ========================================================================== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  min-height: 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line-strong);
+  background: rgba(255,255,255,.04);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.chip-accent { color: var(--accent-ink); background: var(--accent); border-color: var(--accent-hi); }
+.chip-ok { color: var(--ok); border-color: rgba(95,201,138,.5); }
+.chip-ng { color: var(--ng); border-color: rgba(239,107,107,.5); }
+
+/* 「次にすること」帯（どの画面でも同じ見た目で案内） */
+.guide-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, rgba(226,180,92,.18), rgba(226,180,92,.04));
+  border-left: 3px solid var(--accent);
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* 画面切替・登場の共通アニメ（各班はクラスを付けるだけ） */
+@keyframes base-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes base-pop     { 0% { opacity: 0; transform: scale(.9); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes base-glow    { 0%, 100% { box-shadow: 0 0 0 0 var(--glow); } 50% { box-shadow: 0 0 0 6px rgba(242,196,110,0); } }
+.anim-in   { animation: base-fade-up var(--t) var(--ease) both; }
+.anim-pop  { animation: base-pop var(--t) var(--ease-pop) both; }
+.anim-glow { animation: base-glow 1.6s var(--ease) infinite; }
+
+/* 画面読み上げ用（見た目は隠す） */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ==========================================================================
+   キーボード操作のフォーカスリング（全担当共通。:where で詳細度0 → 各担当の指定が優先）
+   ========================================================================== */
+:where(button, [role="button"], [role="tab"], [role="radio"], [role="switch"], [tabindex]:not([tabindex="-1"]), a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+:where(button, [role="button"], [role="tab"], [tabindex]):focus:not(:focus-visible) { outline: none; }
+
+/* ==========================================================================
+   動きを減らす設定
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 低い画面（横向きスマホ等）は余白を詰める */
+@media (max-height: 560px) {
+  :root { --gap: 8px; --gap-l: 12px; --gap-xl: 16px; }
+  #app { padding-top: calc(var(--safe-t) + 4px); padding-bottom: calc(var(--safe-b) + 4px); }
+}
+/* PC: 少し広く */
+@media (min-width: 720px) {
+  :root { --gap: 16px; --fs-m: 16px; }
+}

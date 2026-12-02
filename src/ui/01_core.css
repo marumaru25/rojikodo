@@ -1,0 +1,219 @@
+/* U2 コア: 画面フレーム・モーダル・トースト・共通ボタン */
+
+/* 画面は #app の中で100%高さのフレックス。ページ自体はスクロールしない */
+.core-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  animation: core-screen-in 220ms ease-out;
+}
+@keyframes core-screen-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* エラー時の画面 */
+.core-error {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text, #f3efe4);
+}
+.core-error-title { font-size: 20px; font-weight: 800; }
+.core-error-text { font-size: 15px; opacity: .85; line-height: 1.6; }
+
+/* 共通ボタン */
+.core-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 2px solid rgba(255, 255, 255, .18);
+  border-radius: var(--radius, 14px);
+  background: rgba(255, 255, 255, .08);
+  color: var(--text, #f3efe4);
+  font: inherit;
+  font-family: var(--font, inherit);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+}
+.core-btn:active:not(:disabled) { transform: scale(.96); filter: brightness(.92); }
+.core-btn:focus-visible { outline: 3px solid var(--accent, #e2b45c); outline-offset: 2px; }
+.core-btn:disabled { opacity: .45; cursor: default; }
+.core-btn-primary {
+  border-color: transparent;
+  background: var(--accent, #e2b45c);
+  color: #1b1f2e;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .25);
+}
+.core-btn-danger {
+  border-color: transparent;
+  background: var(--red, #e0443e);
+  color: #fff;
+}
+
+/* ---------- モーダル ---------- */
+.core-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: rgba(8, 10, 20, .74);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  overscroll-behavior: none;
+  touch-action: none;
+  animation: core-fade-in 200ms ease-out;
+}
+.core-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: calc(var(--radius, 14px) + 4px);
+  background: var(--panel, #232a45);
+  color: var(--text, #f3efe4);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .5);
+  overflow: hidden;
+  outline: none;
+  touch-action: manipulation;
+  animation: core-pop-in 240ms cubic-bezier(.2, .9, .3, 1.2);
+}
+.core-modal-wide { max-width: 640px; }
+.core-modal-full { max-width: 900px; height: 100%; }
+.core-modal-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 8px 20px;
+}
+.core-modal-title {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.35;
+  word-break: auto-phrase;      /* 日本語を文節で折り返す（対応ブラウザのみ） */
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.core-modal-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -2px -4px -2px 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .08);
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.core-modal-x:focus-visible { outline: 3px solid var(--accent, #e2b45c); outline-offset: 2px; }
+.core-modal-x:active { transform: scale(.94); }
+/* 中身が長いときはモーダルの中だけスクロール */
+.core-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 20px 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: auto-phrase;     /* 「できま/す。」のような変な改行を防ぐ */
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.core-modal > .core-modal-body:first-child { padding-top: 20px; }
+.core-modal-text { margin: 0; white-space: pre-wrap; word-break: auto-phrase; overflow-wrap: anywhere; text-wrap: pretty; }
+.core-modal-actions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+.core-modal-actions .core-btn { flex: 1 1 0; min-width: 0; }
+.core-modal-actions .core-btn { padding-left: 10px; padding-right: 10px; }
+/* 1行に入るか測るとき（JS が一瞬だけ付ける） */
+.core-modal-actions-measure .core-btn { white-space: nowrap; }
+/* 入らないときは縦に1列（文字が途中で折れない） */
+.core-modal-actions-stack { flex-direction: column; gap: 8px; }
+.core-modal-actions-stack .core-btn { flex: none; width: 100%; }
+/* 背景をタップしたとき「ここを押してね」と軽くゆらす */
+.core-modal-nudge { animation: core-nudge 260ms ease; }
+
+/* ---------- トースト ----------
+   画面上部（上のバーの少し下）に出す。下側の「もう一戦」「宣言する！」などのボタンに重ならない。
+   pointer-events:none なので、重なってもタップは下の要素にそのまま届く。 */
+.core-toast-wrap {
+  position: fixed;
+  left: 50%;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.core-toast {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 11px 20px;
+  border-radius: 22px;
+  background: rgba(14, 19, 36, .97);
+  border: 1px solid rgba(226, 180, 92, .45);
+  color: var(--text, #f3efe4);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+  pointer-events: none;
+  animation: core-toast-in 220ms ease-out;
+}
+.core-toast-out { opacity: 0; transform: translateY(-6px); transition: opacity 220ms ease, transform 220ms ease; }
+
+@keyframes core-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes core-pop-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+@keyframes core-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes core-nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .core-screen, .core-modal-overlay, .core-modal, .core-modal-nudge, .core-toast { animation: none !important; }
+  .core-btn, .core-toast-out { transition: none !important; }
+}
