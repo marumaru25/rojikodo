@@ -29,7 +29,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 (function () {
   'use strict';
 
-  var MAX_SEATS = 4;
+  var MAX_SEATS = 2; // ロジコードは2人戦のみ（テストは TG.Net.create({maxSeats}) で変更可）
   var DEFAULTS = { cpuDelay: 900, reconnectTimeout: 60000, cpuLevel: 'normal' };
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
@@ -101,6 +101,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
   // ------------------------------------------------------------------- instance
   function create(opts) {
+    var maxSeats = (opts && opts.maxSeats) || MAX_SEATS;
     opts = opts || {};
     var cfg = {
       cpuDelay: opts.cpuDelay != null ? opts.cpuDelay : DEFAULTS.cpuDelay,
@@ -243,7 +244,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       }
       if (cur >= 0) return; // 同じ接続からの二重 hello
       if (state) { refuse(pid, 'ゲームはもう始まっています'); return; }
-      if (seats.length >= MAX_SEATS) { refuse(pid, '満員です（最大' + MAX_SEATS + '人）'); return; }
+      if (seats.length >= maxSeats) { refuse(pid, '満員です（最大' + maxSeats + '人）'); return; }
       var seat = { name: uniqueName(msg.name), isCPU: false, cpuLevel: null, connected: true, token: tok || randToken(), pid: pid };
       seats.push(seat);
       send(pid, { type: 'welcome', seat: seats.length - 1, name: seat.name, code: code });
@@ -358,7 +359,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     function addCPU(level) {
       if (role !== 'host') return Promise.reject(err('ホストだけができる操作です'));
       if (state) return Promise.reject(err('ゲーム中は変更できません'));
-      if (seats.length >= MAX_SEATS) return Promise.reject(err('満員です（最大' + MAX_SEATS + '人）'));
+      if (seats.length >= maxSeats) return Promise.reject(err('満員です（最大' + maxSeats + '人）'));
       level = level === 'easy' || level === 'hard' ? level : 'normal';
       var n = seats.filter(function (s) { return s.isCPU; }).length + 1;
       seats.push({ name: uniqueName(cpuName(level, n)), isCPU: true, cpuLevel: level, connected: true, token: null, pid: null });

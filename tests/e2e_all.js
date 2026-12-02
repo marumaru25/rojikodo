@@ -21,7 +21,7 @@ function pickChrome() {
   return undefined;
 }
 
-var ALL = ['cpu2', 'cpu3', 'cpu4', 'hotseat', 'practice', 'online'];
+var ALL = ['cpu2', 'hotseat', 'practice', 'online']; // ロジコードは2人戦のみ
 var report = { startedAt: new Date().toISOString(), scenarios: {} };
 
 // ------------------------------------------------------------------ 共通ヘルパ
@@ -224,7 +224,8 @@ async function scenarioCPU(browser, n) {
   try {
     await page.evaluate(function () { try { TG.UI.settings.set('cpuSpeed', 'fast'); } catch (e) {} });
     await page.locator('.home-mode-cpu').first().click(); await A.wait(400);
-    if (!(await A.clickText('.home-seg-btn', n + '人'))) A.bug('セットアップ: 「' + n + '人」が押せない');
+    // 2人戦のみなので人数ボタンはない
+    if (await page.$('.home-seg-btn >> text=3人')) A.bug('セットアップ: 3人のボタンが残っている');
     if (!(await A.clickText('.home-seg-btn', 'やさしい'))) A.bug('セットアップ: 「やさしい」が押せない');
     await A.check('setup');
     if (!(await A.clickText('.home-primary', 'はじめる'))) A.bug('セットアップ: 「はじめる！」が押せない');

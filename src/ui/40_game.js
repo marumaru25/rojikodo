@@ -138,7 +138,7 @@
 
     var hot = session.mode === 'hotseat';
     function nameOf(view, i) {
-      // みんなで1台では「あなた」が誰か分からないので名前で呼ぶ
+      // ふたりで1台では「あなた」が誰か分からないので名前で呼ぶ
       if (i === session.viewerIdx() && !hot) return 'あなた';
       var p = view.players[i];
       return (p && p.name) || ('プレイヤー' + (i + 1));
@@ -536,7 +536,7 @@
 
     paused(false); // ルール画面などから戻ったときの一時停止を解除
     render();
-    // みんなで1台: 交代したら、前の人の質問と自分の答えを一度だけ知らせる
+    // ふたりで1台: 交代したら、前の人の質問と自分の答えを一度だけ知らせる
     if (hot && view0.phase !== 'over' && view0.log.length) {
       var le = view0.log[view0.log.length - 1];
       if (le && le.by !== me) { try { toast('前の番: ' + summary(view0, le), 3500); } catch (e) {} }

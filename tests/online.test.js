@@ -29,7 +29,7 @@ async function rejects(p, re) {
 function makeNode(hub, extra) {
   var rec = [];
   var o = {
-    cpuDelay: 0,
+    cpuDelay: 0, maxSeats: 4,
     makeTransport: function () {
       var t = hub.makeTransport();
       t.onMessage(function (from, m) { rec.push(JSON.stringify(m)); });

@@ -5531,7 +5531,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 (function () {
   'use strict';
 
-  var MAX_SEATS = 4;
+  var MAX_SEATS = 2; // ロジコードは2人戦のみ（テストは TG.Net.create({maxSeats}) で変更可）
   var DEFAULTS = { cpuDelay: 900, reconnectTimeout: 60000, cpuLevel: 'normal' };
 
   function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
@@ -5603,6 +5603,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
   // ------------------------------------------------------------------- instance
   function create(opts) {
+    var maxSeats = (opts && opts.maxSeats) || MAX_SEATS;
     opts = opts || {};
     var cfg = {
       cpuDelay: opts.cpuDelay != null ? opts.cpuDelay : DEFAULTS.cpuDelay,
@@ -5745,7 +5746,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       }
       if (cur >= 0) return; // 同じ接続からの二重 hello
       if (state) { refuse(pid, 'ゲームはもう始まっています'); return; }
-      if (seats.length >= MAX_SEATS) { refuse(pid, '満員です（最大' + MAX_SEATS + '人）'); return; }
+      if (seats.length >= maxSeats) { refuse(pid, '満員です（最大' + maxSeats + '人）'); return; }
       var seat = { name: uniqueName(msg.name), isCPU: false, cpuLevel: null, connected: true, token: tok || randToken(), pid: pid };
       seats.push(seat);
       send(pid, { type: 'welcome', seat: seats.length - 1, name: seat.name, code: code });
@@ -5860,7 +5861,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     function addCPU(level) {
       if (role !== 'host') return Promise.reject(err('ホストだけができる操作です'));
       if (state) return Promise.reject(err('ゲーム中は変更できません'));
-      if (seats.length >= MAX_SEATS) return Promise.reject(err('満員です（最大' + MAX_SEATS + '人）'));
+      if (seats.length >= maxSeats) return Promise.reject(err('満員です（最大' + maxSeats + '人）'));
       level = level === 'easy' || level === 'hard' ? level : 'normal';
       var n = seats.filter(function (s) { return s.isCPU; }).length + 1;
       seats.push({ name: uniqueName(cpuName(level, n)), isCPU: true, cpuLevel: level, connected: true, token: null, pid: null });
@@ -7039,8 +7040,8 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
 
   // ---------- 'home' ----------
   var MODES = [
-    { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと勝負（2〜4人）' },
-    { mode: 'hotseat', icon: '📱', title: 'みんなで1台', desc: 'スマホを回して友だちと（2〜4人）' },
+    { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと1対1で勝負' },
+    { mode: 'hotseat', icon: '📱', title: 'ふたりで1台', desc: 'スマホを渡しあって2人で対戦' },
     { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: '部屋コードで離れた人と遊ぶ' },
     { mode: 'practice', icon: '🔍', title: 'ひとり推理練習', desc: 'CPUの5枚をじっくり当てる' }
   ];
@@ -7094,18 +7095,18 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
           el('div', { class: 'home-fig-col' },
             el('div', { class: 'home-fig-cap' }, '相手の手'),
             el('div', { class: 'home-mts' }, [miniTile('H'), miniTile('H'), miniTile('H'), miniTile('H'), miniTile('H')]))),
-        text: '数字タイルは小さい順に並んでいます（2人なら相手の手、3〜4人なら真ん中に伏せたタイル）' },
+        text: '相手の5枚の数字タイルは、小さい順に並んでいます' },
       { no: 2, title: '質問カードでヒントを集める',
         fig: el('div', { class: 'home-fig' },
           el('span', { class: 'home-fig-card' }, '赤の数の', el('br'), '合計は？'),
           el('span', { class: 'home-fig-arrow', 'aria-hidden': 'true' }, '→'),
           el('span', { class: 'home-fig-ans' }, '「9」')),
-        text: '自分の番に1枚えらぶと、ほかの人が答えます。メモ帳が自動で候補をしぼってくれます' },
+        text: '自分の番に1枚えらぶと、相手が答えます。メモ帳が自動で候補をしぼってくれます' },
       { no: 3, title: 'わかったら「宣言する！」',
         fig: el('div', { class: 'home-fig' },
           el('div', { class: 'home-mts' }, [miniTile('R', 1), miniTile('B', 2), miniTile('B', 3), miniTile('Y', 5), miniTile('R', 8)]),
           el('span', { class: 'home-fig-ok' }, '正解で勝ち！')),
-        text: '左から順に全部当てたら勝ち。黄色の5だけ2枚あります。3〜4人では宣言は1回だけ（外れると脱落）' }
+        text: '左から順に全部当てたら勝ち。黄色の5だけ2枚あります。外れても次の番にまた宣言できます' }
     ];
     var list = el('ol', { class: 'home-steps' }, steps.map(function (st) {
       return el('li', { class: 'home-step' },
@@ -7131,9 +7132,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
     { value: 'hard', label: 'つよい', sub: '本気' }
   ];
   function playersNote(n) {
-    if (n === 2) return '2人：相手の手（5枚）を当てます';
-    if (n === 3) return '3人：真ん中に伏せた5枚を当てます';
-    return '4人：真ん中に伏せた4枚を当てます（手は4枚）';
+    return 'あなたと相手の1対1。相手の手（5枚）を先に当てたら勝ち！';
   }
   var lastCpu = { numPlayers: 2, level: 'normal' };
   var lastHot = { numPlayers: 2, names: ['', '', '', ''] };
@@ -7141,9 +7140,6 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   function setupCpu(body, foot) {
     var note = el('div', { class: 'home-note' }, playersNote(lastCpu.numPlayers));
     add(body, [
-      el('div', { class: 'home-label' }, '何人で遊ぶ？（あなた＋CPU）'),
-      segmented([{ value: 2, label: '2人', sub: 'CPU 1' }, { value: 3, label: '3人', sub: 'CPU 2' }, { value: 4, label: '4人', sub: 'CPU 3' }], lastCpu.numPlayers,
-        function (v) { lastCpu.numPlayers = v; note.textContent = playersNote(v); }),
       note,
       el('div', { class: 'home-label' }, 'CPUの強さ'),
       segmented(LEVELS, lastCpu.level, function (v) { lastCpu.level = v; }),
@@ -7173,9 +7169,6 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
     }
     drawNames();
     add(body, [
-      el('div', { class: 'home-label' }, '何人で遊ぶ？'),
-      segmented([{ value: 2, label: '2人' }, { value: 3, label: '3人' }, { value: 4, label: '4人' }], lastHot.numPlayers,
-        function (v) { lastHot.numPlayers = v; note.textContent = playersNote(v); drawNames(); }),
       note,
       el('div', { class: 'home-label' }, '名前（空なら「プレイヤー1」など）'),
       list,
@@ -7260,7 +7253,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
       add(body, el('div', { class: 'home-card home-card-warn' },
         el('div', { class: 'home-card-title' }, '📡 オンラインはインターネット接続が必要です'),
         el('div', { class: 'home-card-text' }, 'Wi-Fi やモバイル通信がつながっているか確認して、「もう一度ためす」を押してね。'),
-        el('div', { class: 'home-card-text' }, '通信なしで遊ぶなら「みんなで1台」か「CPU対戦」がおすすめです。')));
+        el('div', { class: 'home-card-text' }, '通信なしで遊ぶなら「ふたりで1台」か「CPU対戦」がおすすめです。')));
       add(foot, el('button', { type: 'button', class: 'home-primary', onclick: function () {
         tap();
         if (netState() === 'ready') { show('setup', { mode: 'online' }); return; }
@@ -7351,7 +7344,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
 
   function mountSetup(root, params) {
     var mode = (params && params.mode) || 'cpu';
-    var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 みんなで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
+    var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 ふたりで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
     var cleanup = [];
     var body = el('div', { class: 'home-body' });
     var foot = el('div', { class: 'home-actions' });
@@ -7451,7 +7444,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
         if (hits.length === 1) me = hits[0];
       }
       list.textContent = '';
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 2; i++) {
         (function (i) {
           var p = players[i];
           if (p) {
@@ -7476,13 +7469,12 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
       foot.textContent = '';
       if (info.isHost) {
         hint.textContent = n < 2 ? '友だちにコードを伝えてね。入ると名前が出ます（CPUでもOK）'
-          : n >= 4 ? '満員です。「はじめる！」で開始します'
-          : 'そろったら「はじめる！」。あき席はそのままで' + n + '人で遊びます';
+          : 'そろったよ！「はじめる！」で開始します';
         startBtn.disabled = starting || n < 2;
-        startBtn.textContent = starting ? 'はじめています…' : (n < 2 ? 'あと1人必要です' : n + '人ではじめる！');
+        startBtn.textContent = starting ? 'はじめています…' : (n < 2 ? 'あと1人必要です' : 'はじめる！');
         add(foot, startBtn);
       } else {
-        hint.textContent = '全員そろったら、ホストがゲームを始めます';
+        hint.textContent = 'ホストがゲームを始めるのを待ってね';
         add(foot, waitMsg);
       }
     }
@@ -7513,7 +7505,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
         el('div', { class: 'home-card home-lobby-codecard' },
           el('div', { class: 'home-label' }, '部屋コード'),
           codeBox, copyBtn),
-        el('div', { class: 'home-label' }, '参加者（2〜4人）'),
+        el('div', { class: 'home-label' }, '参加者（2人）'),
         list, hint),
       foot));
 
@@ -7761,7 +7753,7 @@ TG.UI = TG.UI || {};
       attrs.role = 'button';
       attrs.tabindex = '0';
       attrs['aria-label'] = (KIND_LABEL[c.kind] ? KIND_LABEL[c.kind] + 'のカード：' : '') + c.text +
-        (shared ? '（みんなが答える）' : '') + (c.choice ? '（数字をえらぶ）' : '');
+        (shared ? '（2人とも答える）' : '') + (c.choice ? '（数字をえらぶ）' : '');
       attrs.onkeydown = function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
           ev.preventDefault(); play('tap'); opts.onClick(c.id, ev);
@@ -7774,7 +7766,7 @@ TG.UI = TG.UI || {};
       h('div', { class: 'card-head' },
         h('span', { class: 'card-icon', title: KIND_LABEL[c.kind] || '' }, KIND_ICON[c.kind] || '?'),
         h('span', { class: 'card-kind' }, KIND_LABEL[c.kind] || ''),
-        shared ? h('span', { class: 'card-badge' }, '★みんな') : null
+        shared ? h('span', { class: 'card-badge' }, '★2人とも') : null
       ),
       h('div', { class: 'card-text' },
         // せまいカードでは見出し行をしまい、アイコンを文の頭に入れる（card-tight）
@@ -7839,7 +7831,7 @@ TG.UI = TG.UI || {};
       UI.questionCard(c.id, { numPlayers: numPlayers }),
       c.choice ? h('div', { class: 'card-confirm-q' }, h('span', { class: 'card-confirm-sub' }, 'えらんだ質問'), askText(c, param)) : null,
       h('div', { class: 'card-hint' },
-        shared ? (numPlayers === 4 ? '4人戦では、あなたも含めて全員が答えます。' : '★のカードは、あなたも含めて全員が答えます。')
+        shared ? (numPlayers === 4 ? '4人戦では、あなたも含めて全員が答えます。' : '★のカードは、あなたも答えます（2人とも答える）。')
                : 'あなた以外の人が答えます。')
     );
     openModal({
@@ -7980,7 +7972,7 @@ TG.UI = TG.UI || {};
       var body = h('div', { class: 'card-answers' },
         h('div', { class: 'card-ans-ask card-k-' + c.kind },
           h('span', { class: 'card-ans-by' }, playerName(players, logEntry.by) + 'の質問',
-            shared ? h('span', { class: 'card-badge' }, '★みんなが答えた') : null),
+            shared ? h('span', { class: 'card-badge' }, '★2人とも答えた') : null),
           h('div', { class: 'card-ans-q' },
             h('span', { class: 'card-icon', 'aria-hidden': 'true' }, KIND_ICON[c.kind] || '?'),
             h('span', { class: 'card-ans-qt' }, cardTextNodes(c),
@@ -8405,7 +8397,7 @@ TG.UI = TG.UI || {};
 
     var hot = session.mode === 'hotseat';
     function nameOf(view, i) {
-      // みんなで1台では「あなた」が誰か分からないので名前で呼ぶ
+      // ふたりで1台では「あなた」が誰か分からないので名前で呼ぶ
       if (i === session.viewerIdx() && !hot) return 'あなた';
       var p = view.players[i];
       return (p && p.name) || ('プレイヤー' + (i + 1));
@@ -8803,7 +8795,7 @@ TG.UI = TG.UI || {};
 
     paused(false); // ルール画面などから戻ったときの一時停止を解除
     render();
-    // みんなで1台: 交代したら、前の人の質問と自分の答えを一度だけ知らせる
+    // ふたりで1台: 交代したら、前の人の質問と自分の答えを一度だけ知らせる
     if (hot && view0.phase !== 'over' && view0.log.length) {
       var le = view0.log[view0.log.length - 1];
       if (le && le.by !== me) { try { toast('前の番: ' + summary(view0, le), 3500); } catch (e) {} }
@@ -9758,15 +9750,13 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
     { tab: 'ねらい', title: 'どんなゲーム？', build: function () {
       return [
         p('ロジコードは、', b('かくれた数字タイルを当てる'), '推理ゲームです。'),
-        box('👀 たとえば2人で遊ぶと…',
+        box('👀 1対1で遊びます',
           el('div', { class: 'rules-duo' },
             el('div', { class: 'rules-duo-side' }, el('div', { class: 'rules-cap' }, 'あいての手（見えない）'), hidden(5)),
             el('div', { class: 'rules-cap rules-cap-mid' }, '▲ これを当てる！'),
             el('div', { class: 'rules-duo-side' }, el('div', { class: 'rules-cap' }, 'あなたの手（自分だけ見える）'),
               row([T('B', 0), T('R', 2), T('Y', 5), T('B', 6), T('R', 9)])))),
-        box('🎯 当てるもの',
-          ul([[b('2人'), 'で遊ぶとき … 相手の手の5枚'],
-              [b('3〜4人'), 'で遊ぶとき … 真ん中に伏せたタイル']])),
+        box('🎯 当てるもの', p(b('相手の手の5枚'), 'を、左から順に全部当てたら勝ち！')),
         box('🗝 どうやって？',
           p('「赤の数の合計は？」のような', b('質問カード'), 'を使って、少しずつヒントを集めます。'),
           p('わかったと思ったら', b('宣言'), '（「赤1・青2・…」と全部言う）。当たれば勝ち！')),
@@ -9786,20 +9776,17 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           p('タイルの下の小さな数字は「左から何番目か」です。質問の答えでよく使います。'))
       ];
     } },
-    { tab: '人数', title: '人数と配り方', build: function () {
-      function tr(a) { return el('tr', null, a.map(function (x) { return el('td', null, x); })); }
+    { tab: '準備', title: '配り方', build: function () {
       return [
-        el('table', { class: 'rules-table' },
-          el('thead', null, el('tr', null, ['人数', '手', '真ん中', '当てるもの'].map(function (x) { return el('th', null, x); }))),
-          el('tbody', null,
-            tr(['2人', '5枚', 'なし', '相手の手']),
-            tr(['3人', '5枚', '5枚', '真ん中の5枚']),
-            tr(['4人', '4枚', '4枚', '真ん中の4枚']))),
+        box('🃏 はじめに', ul([
+          '20枚のタイルを混ぜて、2人に5枚ずつ配る',
+          '残りの10枚は使いません',
+          '質問カードは21枚。6枚を表にして場に並べ、残りは山札'
+        ])),
         box('📌 ポイント', ul([
           '自分の手は自分にだけ見えます',
-          '真ん中の伏せタイルも、手と同じ順番で並んでいるものとして考えます',
-          '2人のときは残りの10枚は使いません',
-          '4人のときは手が4枚なので、質問カード #3 と #8 は使いません（19枚）'
+          '相手の手も、同じルール（小さい順・同じ数なら赤が左）で並んでいます',
+          '自分が持っているタイルは、相手の手にはありません（これも大事なヒント！）'
         ]))
       ];
     } },
@@ -9820,13 +9807,12 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           [p('候補が1つにしぼれたら ', b('宣言'), '！')]
         ])),
         box('🗣 だれが答える？',
-          ul([['ふつうのカード … ', b('質問した人以外'), 'の全員が、自分の手について答える'],
-              ['★マークのカード … ', b('質問した人もふくめて'), '全員が答える'],
-              ['4人のとき … すべてのカードが★あつかい'],
-              '答えは全員に見えます']))
+          ul([['ふつうのカード … ', b('相手'), 'が自分の手について答える'],
+              ['★マークのカード … ', b('質問した人も'), '自分の手について答える（2人とも答える）'],
+              '答えは2人とも見えます']))
       ];
     } },
-    { tab: '2人戦', title: '勝ち負け（2人）', build: function () {
+    { tab: '勝ち負け', title: '勝ち負け', build: function () {
       return [
         box('✅ 宣言が当たったら',
           ul([[b('後に始めた人'), 'が当てた → ', el('span', { class: 'rules-nw' }, 'その場で勝ち！')],
@@ -9835,25 +9821,13 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
         box('🤝 引き分け', p('場のカードも山札もなくなったら「最後の一巡」。次の人から順に、2人とも', b('宣言だけ'), 'を1回ずつします（質問はできません）。それでも誰も当てられなければ引き分けです。'))
       ];
     } },
-    { tab: '3〜4人', title: '勝ち負け（3〜4人）', build: function () {
-      return [
-        box('✅ 真ん中のタイルを最初に当てた人の勝ち', p('当たった時点でゲーム終了です。')),
-        box('⚠ 宣言は1人1回だけ',
-          ul([[b('自分の番'), 'にだけ宣言できます（ほかの人の番に割り込んで宣言はできません）'],
-              '中身はほかの人には見せません（正解か不正解だけ伝わる）',
-              '外れたら脱落。そのあとも質問には答える側として参加します'])),
-        box('🏁 場と山札がなくなったら', p('「最後の一巡」になります。まだ脱落していない人が順番に1回ずつ', b('宣言だけ'), 'をします（質問はできません）。')),
-        box('🤝 勝者なし', p('全員が脱落するか、最後の一巡で誰も当てられなかったら、勝者なしで終了です。'))
-      ];
-    } },
     { tab: 'カード', title: '質問カード 21枚と答えの例', build: function () {
       var cards = (TG.Cards && TG.Cards.ALL) || [];
       var items = cards.map(function (c) {
         var param = EX_PARAM[c.id];
         var ans = '';
         try { ans = TG.Cards.formatAnswer(c, c.answer(EX, param), param); } catch (e) { ans = ''; }
-        var marks = [c.shared ? el('span', { class: 'rules-mark rules-mark-star' }, '★全員') : null,
-                     c.removeIn4p ? el('span', { class: 'rules-mark' }, '4人ではなし') : null];
+        var marks = [c.shared ? el('span', { class: 'rules-mark rules-mark-star' }, '★2人とも') : null];
         return el('div', { class: 'rules-card' + (c.shared ? ' is-shared' : '') },
           el('span', { class: 'rules-card-no' }, '#' + c.id),
           el('div', { class: 'rules-card-main' },
@@ -9865,7 +9839,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
         el('div', { class: 'rules-sticky' },
           p('この手を持っている人の答え：'),
           row(EX, true)),
-        p('★全員のカードは、質問した人も答えます。「4人ではなし」は4人戦では使いません。'),
+        p('★マークのカードは、質問した人も答えます。'),
         el('div', { class: 'rules-cards' }, items.length ? items : p('カードを読み込めませんでした。')),
         box('💡 ことばの意味', ul([
           '「どこ？」の答えは左から何番目か。なければ「ない」',
@@ -9880,23 +9854,16 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       return [
         p('遊び方が分かれやすいところは、このアプリでは次のように決めています。'),
         box('🎲 全体', ul([
-          '先に始める人はランダムで決まり、順番は時計回り',
+          '先に始める人はランダムで決まります',
           '「同じ色がとなり合っている」では、黄5同士も同じ色とします',
           '中央（真ん中）の質問は、手の3番目や2〜4番目のタイルのこと',
           '黄5が2枚あるときは区別しません',
           '宣言は自分の番にだけできます（質問か宣言のどちらか1つ）'
         ])),
-        box('👥 2人戦', ul([
+        box('👥 宣言と勝ち負け', ul([
           '宣言が外れてもペナルティなし。何回でも宣言できます',
           '先に始めた人が当てたら、後の人に1回だけ宣言のチャンス',
           [b('場と山札が尽きたら'), '最後の一巡：次の人から2人とも宣言だけを1回ずつ。誰も当てなければ引き分け']
-        ])),
-        box('👨‍👩‍👧 3〜4人戦', ul([
-          [b('最初に正解した1人だけが勝ち'), '。その時点でゲーム終了（2位以降の順位は決めません）'],
-          [b('宣言は自分の番だけ・1人1回だけ'), '。ほかの人の番には宣言できません'],
-          '外れたら脱落。そのあとも質問には答える側として参加します',
-          [b('場と山札が尽きたら'), '最後の一巡：残っている人が順に宣言だけを1回ずつ。誰も当てなければ勝者なし'],
-          '4人戦では、すべての質問カードに質問した人も答えます（★あつかい）'
         ])),
         p('公式ルールとちがう遊び方をしている場合もあります。友だち同士で決めたルールがあれば、それを優先してね。')
       ];
@@ -10475,7 +10442,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         if (!fn(S, mode)) throw new Error('このモードはまだ準備中です（' + mode + '）');
         session = S[mode]({
           mode: mode,
-          numPlayers: opts.numPlayers,
+          numPlayers: 2, // ロジコードは2人戦のみ
           name: opts.name || (Array.isArray(opts.names) ? opts.names[0] : undefined),
           names: opts.names,
           cpuLevel: opts.cpuLevel,

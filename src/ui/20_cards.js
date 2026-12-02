@@ -95,7 +95,7 @@ TG.UI = TG.UI || {};
       attrs.role = 'button';
       attrs.tabindex = '0';
       attrs['aria-label'] = (KIND_LABEL[c.kind] ? KIND_LABEL[c.kind] + 'のカード：' : '') + c.text +
-        (shared ? '（みんなが答える）' : '') + (c.choice ? '（数字をえらぶ）' : '');
+        (shared ? '（2人とも答える）' : '') + (c.choice ? '（数字をえらぶ）' : '');
       attrs.onkeydown = function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
           ev.preventDefault(); play('tap'); opts.onClick(c.id, ev);
@@ -108,7 +108,7 @@ TG.UI = TG.UI || {};
       h('div', { class: 'card-head' },
         h('span', { class: 'card-icon', title: KIND_LABEL[c.kind] || '' }, KIND_ICON[c.kind] || '?'),
         h('span', { class: 'card-kind' }, KIND_LABEL[c.kind] || ''),
-        shared ? h('span', { class: 'card-badge' }, '★みんな') : null
+        shared ? h('span', { class: 'card-badge' }, '★2人とも') : null
       ),
       h('div', { class: 'card-text' },
         // せまいカードでは見出し行をしまい、アイコンを文の頭に入れる（card-tight）
@@ -173,7 +173,7 @@ TG.UI = TG.UI || {};
       UI.questionCard(c.id, { numPlayers: numPlayers }),
       c.choice ? h('div', { class: 'card-confirm-q' }, h('span', { class: 'card-confirm-sub' }, 'えらんだ質問'), askText(c, param)) : null,
       h('div', { class: 'card-hint' },
-        shared ? (numPlayers === 4 ? '4人戦では、あなたも含めて全員が答えます。' : '★のカードは、あなたも含めて全員が答えます。')
+        shared ? (numPlayers === 4 ? '4人戦では、あなたも含めて全員が答えます。' : '★のカードは、あなたも答えます（2人とも答える）。')
                : 'あなた以外の人が答えます。')
     );
     openModal({
@@ -314,7 +314,7 @@ TG.UI = TG.UI || {};
       var body = h('div', { class: 'card-answers' },
         h('div', { class: 'card-ans-ask card-k-' + c.kind },
           h('span', { class: 'card-ans-by' }, playerName(players, logEntry.by) + 'の質問',
-            shared ? h('span', { class: 'card-badge' }, '★みんなが答えた') : null),
+            shared ? h('span', { class: 'card-badge' }, '★2人とも答えた') : null),
           h('div', { class: 'card-ans-q' },
             h('span', { class: 'card-icon', 'aria-hidden': 'true' }, KIND_ICON[c.kind] || '?'),
             h('span', { class: 'card-ans-qt' }, cardTextNodes(c),

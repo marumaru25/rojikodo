@@ -63,7 +63,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         if (!fn(S, mode)) throw new Error('このモードはまだ準備中です（' + mode + '）');
         session = S[mode]({
           mode: mode,
-          numPlayers: opts.numPlayers,
+          numPlayers: 2, // ロジコードは2人戦のみ
           name: opts.name || (Array.isArray(opts.names) ? opts.names[0] : undefined),
           names: opts.names,
           cpuLevel: opts.cpuLevel,

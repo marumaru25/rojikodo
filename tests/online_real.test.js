@@ -31,7 +31,7 @@ async function rejects(p, re) {
 function node(hub, extra) {
   var rec = [], ref = {};
   var o = {
-    cpuDelay: 0,
+    cpuDelay: 0, maxSeats: 4,
     makeTransport: function () {
       var t = hub.makeTransport();
       ref.t = t;
@@ -317,7 +317,7 @@ atest('既定の TG.Net: PeerJS が無ければ日本語で断る → 後から�
   await sleep(300);
 });
 
-atest('既定の TG.Net（PeerJS ドライバ）: host/join/addCPU/start/onStart → session.leave → もう一度 host', async function () {
+atest('既定の TG.Net（PeerJS ドライバ）: host/join/満員/start/onStart → session.leave → もう一度 host', async function () {
   installFakePeer();
   var lobby = null, started = null;
   var offL = TG.Net.onLobby(function (lb) { lobby = lb; });
@@ -329,8 +329,9 @@ atest('既定の TG.Net（PeerJS ドライバ）: host/join/addCPU/start/onStart
   await c.join(r.code, 'げすと');
   eq(globalThis.Peer.lastConnectOpts.serialization, 'raw');
   eq(globalThis.Peer.lastConnectOpts.reliable, true);
-  await TG.Net.addCPU('easy');
-  await waitFor(function () { return lobby && lobby.players.length === 3; }, 'lobby');
+  // 2人戦のみ: 満員なので CPU は追加できない
+  await rejects(TG.Net.addCPU('easy'), /満員/);
+  await waitFor(function () { return lobby && lobby.players.length === 2; }, 'lobby');
   // 失敗する操作は reject（戻り値を捨てても unhandledrejection にならない）
   TG.Net.removeSeat(0);
   await rejects(TG.Net.removeSeat(0), /ホストの席/);

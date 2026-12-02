@@ -141,8 +141,8 @@
 
   // ---------- 'home' ----------
   var MODES = [
-    { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと勝負（2〜4人）' },
-    { mode: 'hotseat', icon: '📱', title: 'みんなで1台', desc: 'スマホを回して友だちと（2〜4人）' },
+    { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと1対1で勝負' },
+    { mode: 'hotseat', icon: '📱', title: 'ふたりで1台', desc: 'スマホを渡しあって2人で対戦' },
     { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: '部屋コードで離れた人と遊ぶ' },
     { mode: 'practice', icon: '🔍', title: 'ひとり推理練習', desc: 'CPUの5枚をじっくり当てる' }
   ];
@@ -196,18 +196,18 @@
           el('div', { class: 'home-fig-col' },
             el('div', { class: 'home-fig-cap' }, '相手の手'),
             el('div', { class: 'home-mts' }, [miniTile('H'), miniTile('H'), miniTile('H'), miniTile('H'), miniTile('H')]))),
-        text: '数字タイルは小さい順に並んでいます（2人なら相手の手、3〜4人なら真ん中に伏せたタイル）' },
+        text: '相手の5枚の数字タイルは、小さい順に並んでいます' },
       { no: 2, title: '質問カードでヒントを集める',
         fig: el('div', { class: 'home-fig' },
           el('span', { class: 'home-fig-card' }, '赤の数の', el('br'), '合計は？'),
           el('span', { class: 'home-fig-arrow', 'aria-hidden': 'true' }, '→'),
           el('span', { class: 'home-fig-ans' }, '「9」')),
-        text: '自分の番に1枚えらぶと、ほかの人が答えます。メモ帳が自動で候補をしぼってくれます' },
+        text: '自分の番に1枚えらぶと、相手が答えます。メモ帳が自動で候補をしぼってくれます' },
       { no: 3, title: 'わかったら「宣言する！」',
         fig: el('div', { class: 'home-fig' },
           el('div', { class: 'home-mts' }, [miniTile('R', 1), miniTile('B', 2), miniTile('B', 3), miniTile('Y', 5), miniTile('R', 8)]),
           el('span', { class: 'home-fig-ok' }, '正解で勝ち！')),
-        text: '左から順に全部当てたら勝ち。黄色の5だけ2枚あります。3〜4人では宣言は1回だけ（外れると脱落）' }
+        text: '左から順に全部当てたら勝ち。黄色の5だけ2枚あります。外れても次の番にまた宣言できます' }
     ];
     var list = el('ol', { class: 'home-steps' }, steps.map(function (st) {
       return el('li', { class: 'home-step' },
@@ -233,9 +233,7 @@
     { value: 'hard', label: 'つよい', sub: '本気' }
   ];
   function playersNote(n) {
-    if (n === 2) return '2人：相手の手（5枚）を当てます';
-    if (n === 3) return '3人：真ん中に伏せた5枚を当てます';
-    return '4人：真ん中に伏せた4枚を当てます（手は4枚）';
+    return 'あなたと相手の1対1。相手の手（5枚）を先に当てたら勝ち！';
   }
   var lastCpu = { numPlayers: 2, level: 'normal' };
   var lastHot = { numPlayers: 2, names: ['', '', '', ''] };
@@ -243,9 +241,6 @@
   function setupCpu(body, foot) {
     var note = el('div', { class: 'home-note' }, playersNote(lastCpu.numPlayers));
     add(body, [
-      el('div', { class: 'home-label' }, '何人で遊ぶ？（あなた＋CPU）'),
-      segmented([{ value: 2, label: '2人', sub: 'CPU 1' }, { value: 3, label: '3人', sub: 'CPU 2' }, { value: 4, label: '4人', sub: 'CPU 3' }], lastCpu.numPlayers,
-        function (v) { lastCpu.numPlayers = v; note.textContent = playersNote(v); }),
       note,
       el('div', { class: 'home-label' }, 'CPUの強さ'),
       segmented(LEVELS, lastCpu.level, function (v) { lastCpu.level = v; }),
@@ -275,9 +270,6 @@
     }
     drawNames();
     add(body, [
-      el('div', { class: 'home-label' }, '何人で遊ぶ？'),
-      segmented([{ value: 2, label: '2人' }, { value: 3, label: '3人' }, { value: 4, label: '4人' }], lastHot.numPlayers,
-        function (v) { lastHot.numPlayers = v; note.textContent = playersNote(v); drawNames(); }),
       note,
       el('div', { class: 'home-label' }, '名前（空なら「プレイヤー1」など）'),
       list,
@@ -362,7 +354,7 @@
       add(body, el('div', { class: 'home-card home-card-warn' },
         el('div', { class: 'home-card-title' }, '📡 オンラインはインターネット接続が必要です'),
         el('div', { class: 'home-card-text' }, 'Wi-Fi やモバイル通信がつながっているか確認して、「もう一度ためす」を押してね。'),
-        el('div', { class: 'home-card-text' }, '通信なしで遊ぶなら「みんなで1台」か「CPU対戦」がおすすめです。')));
+        el('div', { class: 'home-card-text' }, '通信なしで遊ぶなら「ふたりで1台」か「CPU対戦」がおすすめです。')));
       add(foot, el('button', { type: 'button', class: 'home-primary', onclick: function () {
         tap();
         if (netState() === 'ready') { show('setup', { mode: 'online' }); return; }
@@ -453,7 +445,7 @@
 
   function mountSetup(root, params) {
     var mode = (params && params.mode) || 'cpu';
-    var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 みんなで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
+    var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 ふたりで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
     var cleanup = [];
     var body = el('div', { class: 'home-body' });
     var foot = el('div', { class: 'home-actions' });
@@ -553,7 +545,7 @@
         if (hits.length === 1) me = hits[0];
       }
       list.textContent = '';
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 2; i++) {
         (function (i) {
           var p = players[i];
           if (p) {
@@ -578,13 +570,12 @@
       foot.textContent = '';
       if (info.isHost) {
         hint.textContent = n < 2 ? '友だちにコードを伝えてね。入ると名前が出ます（CPUでもOK）'
-          : n >= 4 ? '満員です。「はじめる！」で開始します'
-          : 'そろったら「はじめる！」。あき席はそのままで' + n + '人で遊びます';
+          : 'そろったよ！「はじめる！」で開始します';
         startBtn.disabled = starting || n < 2;
-        startBtn.textContent = starting ? 'はじめています…' : (n < 2 ? 'あと1人必要です' : n + '人ではじめる！');
+        startBtn.textContent = starting ? 'はじめています…' : (n < 2 ? 'あと1人必要です' : 'はじめる！');
         add(foot, startBtn);
       } else {
-        hint.textContent = '全員そろったら、ホストがゲームを始めます';
+        hint.textContent = 'ホストがゲームを始めるのを待ってね';
         add(foot, waitMsg);
       }
     }
@@ -615,7 +606,7 @@
         el('div', { class: 'home-card home-lobby-codecard' },
           el('div', { class: 'home-label' }, '部屋コード'),
           codeBox, copyBtn),
-        el('div', { class: 'home-label' }, '参加者（2〜4人）'),
+        el('div', { class: 'home-label' }, '参加者（2人）'),
         list, hint),
       foot));
 
