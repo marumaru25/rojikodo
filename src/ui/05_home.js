@@ -109,7 +109,6 @@
   function openSettings(onClose) {
     var body = el('div', { class: 'home-settings' },
       switchRow('効果音', 'タップや正解の音を鳴らします', 'sound'),
-      switchRow('自動メモ', 'ありえない候補を自動で消してくれます', 'autoMemo'),
       el('div', { class: 'home-set-row home-set-col' },
         el('div', { class: 'home-set-label' }, 'あなたの名前'),
         nameInput(getS('name'), 'なまえ（8文字まで）', function (v) { setS('name', cleanName(v)); }),
@@ -226,6 +225,50 @@
         el('button', { type: 'button', class: 'home-ghost', onclick: function () { tap(); show('rules', { back: 'intro' }); } }, '📖 くわしいルールを読む'))));
   }
 
+  // ---------- ルール設定（ゲームを始める前に決める） ----------
+  var HAND_OPTS = [
+    { value: 'random', label: 'ランダム', sub: '配られる5枚' },
+    { value: 'pick', label: '自分で選ぶ', sub: '好きな5枚' }
+  ];
+  var MEMO_OPTS = [
+    { value: true, label: 'あり', sub: '自動で消す' },
+    { value: false, label: 'なし', sub: '自分で考える' }
+  ];
+  function currentRules() {
+    return { handMode: getS('handMode') === 'pick' ? 'pick' : 'random', autoMemo: getS('autoMemo') !== false };
+  }
+  // opts: { hand: true/false（手牌の決め方を出すか）, onChange(rules), rules（初期値） }
+  function rulesBlock(opts) {
+    opts = opts || {};
+    var r = opts.rules || currentRules();
+    function changed() { if (opts.onChange) opts.onChange({ handMode: r.handMode, autoMemo: r.autoMemo }); }
+    var handNote = el('div', { class: 'home-note home-rule-note' });
+    function drawHandNote() {
+      handNote.textContent = r.handMode === 'pick'
+        ? '2人とも好きな5枚を選びます（相手と同じタイルを選んでもOK）'
+        : '20枚の中から5枚ずつ配ります';
+    }
+    drawHandNote();
+    return el('div', { class: 'home-rules' },
+      el('div', { class: 'home-label' }, '📋 ルール設定'),
+      opts.hand === false ? null : el('div', { class: 'home-rule-row' },
+        el('div', { class: 'home-rule-name' }, '手牌'),
+        segmented(HAND_OPTS, r.handMode, function (v) {
+          r.handMode = v; drawHandNote();
+          if (!opts.noSave) setS('handMode', v);
+          changed();
+        })),
+      opts.hand === false ? null : handNote,
+      el('div', { class: 'home-rule-row' },
+        el('div', { class: 'home-rule-name' }, '自動メモ'),
+        segmented(MEMO_OPTS, r.autoMemo, function (v) {
+          r.autoMemo = v;
+          if (!opts.noSave) setS('autoMemo', v);
+          changed();
+        })),
+      el('div', { class: 'home-note home-rule-note' }, '自動メモ＝ありえない候補をメモ帳で自動的に消してくれる機能'));
+  }
+
   // ---------- 'setup' ----------
   var LEVELS = [
     { value: 'easy', label: 'やさしい', sub: 'のんびり' },
@@ -244,12 +287,13 @@
       note,
       el('div', { class: 'home-label' }, 'CPUの強さ'),
       segmented(LEVELS, lastCpu.level, function (v) { lastCpu.level = v; }),
-      el('div', { class: 'home-note' }, '迷ったら「ふつう」がおすすめ')
+      el('div', { class: 'home-note' }, '迷ったら「ふつう」がおすすめ'),
+      rulesBlock()
     ]);
     var btn = el('button', { type: 'button', class: 'home-primary', onclick: function () {
       var n = lastCpu.numPlayers, names = [myName() || 'あなた'];
       for (var i = 1; i < n; i++) names.push(n === 2 ? 'CPU' : 'CPU ' + i);
-      startGame({ mode: 'cpu', numPlayers: n, names: names, cpuLevel: lastCpu.level }, btn);
+      startGame({ mode: 'cpu', numPlayers: n, names: names, cpuLevel: lastCpu.level, rules: currentRules() }, btn);
     } }, 'はじめる！');
     add(foot, btn);
   }
@@ -273,12 +317,13 @@
       note,
       el('div', { class: 'home-label' }, '名前（空なら「プレイヤー1」など）'),
       list,
-      el('div', { class: 'home-note' }, '自分の番が終わったら、次の人にスマホを渡してね（画面は自動でかくれます）')
+      el('div', { class: 'home-note' }, '自分の番が終わったら、相手にスマホを渡してね（画面は自動でかくれます）'),
+      rulesBlock()
     ]);
     var btn = el('button', { type: 'button', class: 'home-primary', onclick: function () {
       var n = lastHot.numPlayers, names = [];
       for (var i = 0; i < n; i++) names.push(cleanName(lastHot.names[i]) || 'プレイヤー' + (i + 1));
-      startGame({ mode: 'hotseat', numPlayers: n, names: names }, btn);
+      startGame({ mode: 'hotseat', numPlayers: n, names: names, rules: currentRules() }, btn);
     } }, 'はじめる！');
     add(foot, btn);
   }
@@ -292,10 +337,10 @@
           el('li', null, 'CPUは質問してこないので、自分のペースで考えられます'),
           el('li', null, '質問した回数とかかった時間が記録されます'),
           el('li', null, '少ない質問で当てるほど上手！ベスト記録をめざそう'))),
-      el('div', { class: 'home-note' }, 'メモ帳は、ありえない候補を自動で消してくれます（⚙ 設定でON/OFF）')
+      rulesBlock({ hand: false })
     ]);
     var btn = el('button', { type: 'button', class: 'home-primary', onclick: function () {
-      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal' }, btn);
+      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal', rules: { handMode: 'random', autoMemo: currentRules().autoMemo } }, btn);
     } }, '練習をはじめる！');
     add(foot, btn);
   }
@@ -368,18 +413,18 @@
     var name = myName();
     var nameInp = nameInput(name, 'あなたの名前（8文字まで）', function (v) { name = v; setS('name', cleanName(v)); });
     var codeInp = el('input', {
-      type: 'text', class: 'home-input home-code-input', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '6',
-      placeholder: '123456', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': '部屋コード（6桁の数字）'
+      type: 'text', class: 'home-input home-code-input', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '4',
+      placeholder: '1234', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': '部屋コード（4桁の数字）'
     });
     var status = el('div', { class: 'home-status', 'aria-live': 'polite' }, '');
     var hostBtn = el('button', { type: 'button', class: 'home-primary', onclick: function () { doHost(); } }, '🏠 部屋を作る');
     var joinBtn = el('button', { type: 'button', class: 'home-secondary', disabled: true, onclick: function () { doJoin(); } }, '入る');
     codeInp.addEventListener('input', function () {
-      var v = codeInp.value.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '').slice(0, 6);
+      var v = codeInp.value.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '').slice(0, 4);
       if (v !== codeInp.value) codeInp.value = v;
-      joinBtn.disabled = busy || v.length !== 6;
+      joinBtn.disabled = busy || v.length !== 4;
     });
-    codeInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { codeInp.blur(); if (codeInp.value.length === 6) doJoin(); } });
+    codeInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { codeInp.blur(); if (codeInp.value.length === 4) doJoin(); } });
 
     function needName() {
       var n = cleanName(name);
@@ -389,7 +434,7 @@
     function setBusy(b, text) {
       busy = b;
       hostBtn.disabled = b;
-      joinBtn.disabled = b || codeInp.value.length !== 6;
+      joinBtn.disabled = b || codeInp.value.length !== 4;
       nameInp.disabled = b; codeInp.disabled = b;
       status.textContent = text || '';
     }
@@ -417,7 +462,7 @@
       tap();
       var n = needName(); if (!n || busy) return;
       var code = codeInp.value;
-      if (code.length !== 6) { toast('6桁の数字を入れてね'); return; }
+      if (code.length !== 4) { toast('4桁の数字を入れてね'); return; }
       resetNet(); net.myName = n;
       setBusy(true, '部屋をさがしています…');
       try {
@@ -433,7 +478,7 @@
       nameInp,
       el('div', { class: 'home-card home-online-box' },
         el('div', { class: 'home-card-title' }, '自分が部屋を作る'),
-        el('div', { class: 'home-card-text' }, '6桁のコードが出るので、友だちに教えてね'),
+        el('div', { class: 'home-card-text' }, '4桁のコードが出るので、友だちに教えてね'),
         hostBtn),
       el('div', { class: 'home-or' }, 'または'),
       el('div', { class: 'home-card home-online-box' },
@@ -471,7 +516,9 @@
     var startBtn = el('button', { type: 'button', class: 'home-primary', onclick: doStart }, 'はじめる！');
     var waitMsg = el('div', { class: 'home-wait' }, el('span', { class: 'home-dots', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')), ' ホストが始めるのを待っています');
     var foot = el('div', { class: 'home-actions' });
+    var rulesWrap = el('div', { class: 'home-lobby-rules' });
     var starting = false;
+    var rulesKey = '', appliedSaved = false;
 
     function code() { return String(info.code || (params && params.code) || ''); }
     function copyCode() {
@@ -566,6 +613,31 @@
         })(i);
       }
 
+      // ルール設定: ホストが決める（ゲストは見るだけ）
+      var rr = info.rules || { handMode: 'random', autoMemo: true };
+      if (info.isHost && !appliedSaved && TG.Net && TG.Net.setRules) {
+        // 前回えらんだルールを、この部屋の初期値にする
+        appliedSaved = true;
+        var saved = currentRules();
+        if (saved.handMode !== rr.handMode || saved.autoMemo !== rr.autoMemo) netCall(function () { return TG.Net.setRules(saved); });
+      }
+      var rk = (info.isHost ? 'h' : 'g') + rr.handMode + rr.autoMemo;
+      if (rk !== rulesKey) {
+        rulesKey = rk;
+        rulesWrap.textContent = '';
+        if (info.isHost) {
+          add(rulesWrap, rulesBlock({ rules: { handMode: rr.handMode, autoMemo: rr.autoMemo }, onChange: function (r) {
+            netCall(function () { return TG.Net.setRules(r); });
+          } }));
+        } else {
+          add(rulesWrap, el('div', { class: 'home-rules home-rules-ro' },
+            el('div', { class: 'home-label' }, '📋 ルール（ホストが決めます）'),
+            el('div', { class: 'home-rule-chips' },
+              el('span', { class: 'home-rule-chip' }, '手牌：' + (rr.handMode === 'pick' ? '自分で選ぶ' : 'ランダム')),
+              el('span', { class: 'home-rule-chip' }, '自動メモ：' + (rr.autoMemo ? 'あり' : 'なし')))));
+        }
+      }
+
       var n = players.length;
       foot.textContent = '';
       if (info.isHost) {
@@ -605,9 +677,9 @@
       el('div', { class: 'home-body' },
         el('div', { class: 'home-card home-lobby-codecard' },
           el('div', { class: 'home-label' }, '部屋コード'),
-          codeBox, copyBtn),
+          el('div', { class: 'home-lobby-coderow' }, codeBox, copyBtn)),
         el('div', { class: 'home-label' }, '参加者（2人）'),
-        list, hint),
+        list, hint, rulesWrap),
       foot));
 
     return function () { if (net.lobbyFn) net.lobbyFn = null; };

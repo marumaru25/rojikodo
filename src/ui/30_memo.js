@@ -31,6 +31,7 @@
   }
 
   function autoOn() {
+    if (TG.UI && typeof TG.UI.autoMemoOn === 'function') return TG.UI.autoMemoOn();
     try {
       var s = TG.UI.settings;
       if (!s || typeof s.get !== 'function') return true;

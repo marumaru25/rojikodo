@@ -63,11 +63,50 @@ function autoPlay(session) {
 }
 
 // =========================================================== メモリハブ
+atest('ルーム設定: 手牌を自分で選ぶ・自動メモなし（2人）。選ぶまで始まらず、手牌は相手に届かない', async function () {
+  var hub = TG.Transport.createMemoryHub();
+  var h = node(hub, { maxSeats: 2 }), a = node(hub, { maxSeats: 2 });
+  var r = await h.host('ホスト');
+  ok(/^\d{4}$/.test(r.code), '4桁コード');
+  await a.join(r.code, 'あい');
+  await h.setRules({ handMode: 'pick', autoMemo: false });
+  await waitFor(function () { return a.lobby && a.lobby.rules && a.lobby.rules.handMode === 'pick'; }, 'rules to guest');
+  eq(a.lobby.rules.autoMemo, false);
+  await rejects(a.setRules({ handMode: 'random' }), /ホストだけ/);
+  var hs = await h.start();
+  await waitFor(function () { return a.session; }, 'onStart');
+  await rejects(h.setRules({ handMode: 'random' }), /ゲーム中/);
+  deepEq(hs.pickPending().idx, 0);
+  deepEq(a.session.pickPending().idx, 1);
+  eq(hs.isMyTurn(), false); eq(a.session.isMyTurn(), false);
+  eq(hs.candidates(), null, '自動メモなし');
+  deepEq(a.session.rules(), { handMode: 'pick', autoMemo: false });
+  var mine = [{ n: 0, c: 'R' }, { n: 1, c: 'B' }, { n: 5, c: 'Y' }, { n: 5, c: 'Y' }, { n: 9, c: 'R' }];
+  var theirs = [{ n: 0, c: 'R' }, { n: 2, c: 'R' }, { n: 3, c: 'B' }, { n: 7, c: 'B' }, { n: 9, c: 'R' }]; // 同じタイル(赤0・赤9)もOK
+  await rejects(a.session.submitPick(1, theirs.slice(0, 4)), /5枚/);
+  await a.session.submitPick(1, theirs);
+  await waitFor(function () { var p = a.session.pickPending(); return p && p.waiting; }, 'guest waiting');
+  await hs.submitPick(0, mine);
+  await waitFor(function () { return !a.session.pickPending() && !hs.pickPending(); }, 'both picked');
+  eq(TG.Tiles.handKey(hs.getView().players[0].hand), 'R0,B1,Y5,Y5,R9');
+  eq(TG.Tiles.handKey(a.session.getView().players[1].hand), 'R0,R2,B3,B7,R9');
+  eq(a.session.getView().players[0].hand, null);
+  a.rec.forEach(function (raw) {
+    var m = JSON.parse(raw);
+    if (m.view && m.view.phase === 'over') return;
+    ok(raw.indexOf('"n":5,"c":"Y"},{"n":5,"c":"Y"}') < 0 || !m.view || m.view.players[0].hand === null, 'ホストの手牌が届いた');
+  });
+  autoPlay(hs); autoPlay(a.session);
+  await waitFor(function () { return hs.getView().phase === 'over' && a.session.getView().phase === 'over'; }, 'over', 60000);
+  eq(hs.errors + a.session.errors, 0);
+  h.leave(); await hub.flush();
+});
+
 atest('ホスト＋クライアント2人＋CPUで1局完走、他人の手牌・中央は終局まで届かない', async function () {
   var hub = TG.Transport.createMemoryHub();
   var h = node(hub, { seedFn: function () { return 4242; } }), a = node(hub), b = node(hub);
   var r = await h.host('ホスト');
-  ok(/^\d{6}$/.test(r.code));
+  ok(/^\d{4}$/.test(r.code));
   await a.join(r.code, 'あい');
   await b.join(r.code, 'べに');
   await h.addCPU('normal');
@@ -124,7 +163,7 @@ atest('③ leave 後に同じ TG.Net で再び host / join できる（session.l
   // 同じインスタンスで部屋を作り直せる
   a.session = null; h.session = null;
   var r2 = await h.host('ほすと');
-  ok(/^\d{6}$/.test(r2.code));
+  ok(/^\d{4}$/.test(r2.code));
   // 閉じられた側（クライアント）も、そのまま新しい部屋に入れる
   await a.join(r2.code, 'げすと');
   await h.addCPU('easy');
@@ -304,15 +343,15 @@ atest('既定の TG.Net: PeerJS が無ければ日本語で断る → 後から�
   var t0 = Date.now();
   await rejects(TG.Net.host('ほすと'), /インターネット接続が必要/);
   ok(Date.now() - t0 < 1000, '読み込み失敗が分かっていれば待たない');
-  await rejects(TG.Net.join('123456', 'x'), /インターネット接続が必要/);
+  await rejects(TG.Net.join('1234', 'x'), /インターネット接続が必要/);
   // async 読み込み中に押した → 読み込みを待ってからつなぐ
   globalThis.TG_PEER_FAILED = false;
   var p = TG.Net.host('ほすと');
   setTimeout(installFakePeer, 300);
   var r = await p;
-  ok(/^\d{6}$/.test(r.code));
+  ok(/^\d{4}$/.test(r.code));
   eq(TG.Net.available, true);
-  ok(globalThis.Peer.reg['tagiron-' + r.code], '本物の TG.Transport → PeerJS ドライバで tagiron-xxxxxx を開いた');
+  ok(globalThis.Peer.reg['rojikodo-' + r.code], '本物の TG.Transport → PeerJS ドライバで rojikodo-xxxxxx を開いた');
   TG.Net.leave();
   await sleep(300);
 });
@@ -346,7 +385,7 @@ atest('既定の TG.Net（PeerJS ドライバ）: host/join/満員/start/onStart
   hs.leave();
   await waitFor(function () { return cs.isConnected() === false; }, 'client notified');
   var r2 = await TG.Net.host('ほすと');
-  ok(/^\d{6}$/.test(r2.code));
+  ok(/^\d{4}$/.test(r2.code));
   // 閉じられたクライアントもそのまま新しい部屋へ
   await c.join(r2.code, 'げすと');
   await waitFor(function () { return lobby && lobby.players.length === 2; }, 'lobby2');
@@ -357,22 +396,22 @@ atest('既定の TG.Net（PeerJS ドライバ）: host/join/満員/start/onStart
 
 atest('PeerJS エラー: unavailable-id は別コードで再試行、サーバー不通は日本語メッセージ', async function () {
   var Peer = installFakePeer();
-  var codes = ['111111', '222222', '333333'], k = 0;
+  var codes = ['1111', '2222', '3333'], k = 0;
   // 111111 を他人が使用中
-  new Peer('tagiron-111111');
+  new Peer('rojikodo-1111');
   await sleep(5);
   var n = TG.Net.create({ transportOptions: { randomCode: function () { return codes[k++]; } } });
   var r = await n.host('ほすと');
-  eq(r.code, '222222');
+  eq(r.code, '2222');
   n.leave();
   await sleep(300);
   Peer.nextError = 'server-error';
   var e = await rejects(TG.Net.create({}).host('ほすと'), /通信サーバーにつながりません/);
   eq(e.type, 'server-error');
   Peer.nextError = 'browser-incompatible';
-  await rejects(TG.Net.create({}).join('123456', 'x'), /ブラウザ/);
-  await rejects(TG.Net.create({}).join('999999', 'x'), /部屋が見つかりません/);
-  await rejects(TG.Net.create({}).join('12', 'x'), /6桁/);
+  await rejects(TG.Net.create({}).join('1234', 'x'), /ブラウザ/);
+  await rejects(TG.Net.create({}).join('9999', 'x'), /部屋が見つかりません/);
+  await rejects(TG.Net.create({}).join('12', 'x'), /4桁/);
 });
 
 (async function () {

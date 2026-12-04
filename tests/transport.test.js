@@ -29,50 +29,50 @@ atest('Node では PeerJS 無し → available=false、create は Error', async 
   A.throws(function () { T.create(); }, 'PeerJS');
 });
 
-atest('host: peer id は tagiron-+6桁、join で相互に open', async function () {
+atest('host: peer id は rojikodo-+4桁、join で相互に open', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), c = hub.makeTransport();
   var rh = record(h), rc = record(c);
-  var res = await h.host('123456');
-  deepEq(res, { code: '123456', peerId: 'tagiron-123456' });
+  var res = await h.host('1234');
+  deepEq(res, { code: '1234', peerId: 'rojikodo-1234' });
   ok(h.isHost);
-  var jr = await c.join('123456');
-  eq(jr.hostId, 'tagiron-123456');
+  var jr = await c.join('1234');
+  eq(jr.hostId, 'rojikodo-1234');
   await hub.flush();
   deepEq(rh.opens, [c.id]);
-  deepEq(rc.opens, ['tagiron-123456']);
+  deepEq(rc.opens, ['rojikodo-1234']);
   deepEq(h.peers(), [c.id]);
 });
 
-atest('host: コード省略時は6桁ランダム', async function () {
+atest('host: コード省略時は4桁ランダム', async function () {
   var hub = T.createMemoryHub();
   var r = await hub.makeTransport().host();
-  ok(/^\d{6}$/.test(r.code)); eq(r.peerId, 'tagiron-' + r.code);
+  ok(/^\d{4}$/.test(r.code)); eq(r.peerId, 'rojikodo-' + r.code);
 });
 
 atest('host: ID 衝突時は別コードで再試行、5回全部衝突なら reject', async function () {
   var hub = T.createMemoryHub();
-  await hub.makeTransport().host('111111');
-  await hub.makeTransport().host('222222');
-  var codes = ['111111', '222222', '333333'], i = 0;
+  await hub.makeTransport().host('1111');
+  await hub.makeTransport().host('2222');
+  var codes = ['1111', '2222', '3333'], i = 0;
   var h = hub.makeTransport({ randomCode: function () { return codes[i++]; } });
-  var r = await h.host('111111');
-  eq(r.code, '333333');
-  var h2 = hub.makeTransport({ randomCode: function () { return '111111'; } });
-  await rejects(h2.host('111111'), /部屋を作れません/);
+  var r = await h.host('1111');
+  eq(r.code, '3333');
+  var h2 = hub.makeTransport({ randomCode: function () { return '1111'; } });
+  await rejects(h2.host('1111'), /部屋を作れません/);
 });
 
 atest('join: 不正コード / 存在しない部屋は reject', async function () {
   var hub = T.createMemoryHub();
-  await rejects(hub.makeTransport().join('12a'), /6桁/);
-  await rejects(hub.makeTransport().join('999999'), /部屋が見つかりません/);
+  await rejects(hub.makeTransport().join('12a'), /4桁/);
+  await rejects(hub.makeTransport().join('9999'), /部屋が見つかりません/);
 });
 
 atest('send / broadcast: JSON メッセージが届く（3人）', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport(), b = hub.makeTransport();
   var rh = record(h), ra = record(a), rb = record(b);
-  await h.host('100200'); await a.join('100200'); await b.join('100200');
+  await h.host('1200'); await a.join('1200'); await b.join('1200');
   await hub.flush();
   ok(a.send(h.hostId, { type: 'hello', n: 1 }));
   eq(a.send('nobody', { x: 1 }), false);
@@ -89,22 +89,22 @@ atest('close: ホストが閉じるとクライアントは bye で閉じ、再�
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport();
   var ra = record(a);
-  await h.host('300300'); await a.join('300300'); await hub.flush();
+  await h.host('3300'); await a.join('3300'); await hub.flush();
   h.close();
   await hub.advance(20000);
-  deepEq(ra.closes, [['tagiron-300300', 'bye']]);
+  deepEq(ra.closes, [['rojikodo-3300', 'bye']]);
   deepEq(ra.status, []);
   eq(h.send(a.id, {}), false);
   // 同じコードで作り直せる
-  var r = await hub.makeTransport().host('300300');
-  eq(r.code, '300300');
+  var r = await hub.makeTransport().host('3300');
+  eq(r.code, '3300');
 });
 
 atest('close: クライアントが抜けるとホストに onPeerClose(bye)', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport();
   var rh = record(h);
-  await h.host('400400'); await a.join('400400'); await hub.flush();
+  await h.host('4400'); await a.join('4400'); await hub.flush();
   var aid = a.id;
   a.close(); await hub.flush();
   deepEq(rh.closes, [[aid, 'bye']]);
@@ -115,13 +115,13 @@ atest('heartbeat: 15秒無応答で timeout、復帰後クライアントが自�
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport();
   var rh = record(h), ra = record(a);
-  await h.host('500500'); await a.join('500500'); await hub.flush();
+  await h.host('5500'); await a.join('5500'); await hub.flush();
   await hub.advance(30000);              // ping が流れていれば切れない
   deepEq(rh.closes, []); deepEq(ra.closes, []);
   hub.setOffline(a.id, true);
   await hub.advance(15000);
   deepEq(rh.closes, [[a.id, 'timeout']]);
-  deepEq(ra.closes, [['tagiron-500500', 'timeout']]);
+  deepEq(ra.closes, [['rojikodo-5500', 'timeout']]);
   hub.setOffline(a.id, false);
   await hub.advance(1000);               // 1回目の再接続
   deepEq(ra.status, ['reconnecting', 'reconnected']);
@@ -135,48 +135,48 @@ atest('再接続: 突然切れても復帰、3回失敗で lost / failed（recon
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport({ reconnectWindowMs: 0 });
   var ra = record(a);
-  await h.host('600600'); await a.join('600600'); await hub.flush();
+  await h.host('6600'); await a.join('6600'); await hub.flush();
   hub.kill(a.id); await hub.flush();
-  deepEq(ra.closes, [['tagiron-600600', 'closed']]);
+  deepEq(ra.closes, [['rojikodo-6600', 'closed']]);
   await hub.advance(1000);
   deepEq(ra.status, ['reconnecting', 'reconnected']);
   // ホスト消滅 → 3回試して諦める
-  hub.setOffline('tagiron-600600', true);
-  hub.kill('tagiron-600600'); await hub.flush();
+  hub.setOffline('rojikodo-6600', true);
+  hub.kill('rojikodo-6600'); await hub.flush();
   await hub.advance(1000 + 2000 + 3000);
   deepEq(ra.status, ['reconnecting', 'reconnected', 'reconnecting', 'reconnecting', 'reconnecting', 'failed']);
-  deepEq(ra.closes[ra.closes.length - 1], ['tagiron-600600', 'lost']);
+  deepEq(ra.closes[ra.closes.length - 1], ['rojikodo-6600', 'lost']);
 });
 
 atest('再接続は時間ベース: 既定では約60秒あきらめない（40秒後にホストが戻れば復帰）', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport();
   var ra = record(a);
-  await h.host('610610'); await a.join('610610'); await hub.flush();
-  hub.setOffline('tagiron-610610', true);
-  hub.kill('tagiron-610610'); await hub.flush();
+  await h.host('6110'); await a.join('6110'); await hub.flush();
+  hub.setOffline('rojikodo-6110', true);
+  hub.kill('rojikodo-6110'); await hub.flush();
   await hub.advance(40000);
   ok(ra.status.indexOf('failed') < 0, '40秒ではまだあきらめない');
   ok(ra.status.filter(function (x) { return x === 'reconnecting'; }).length > 3, '3回より多く試している');
-  hub.setOffline('tagiron-610610', false);
+  hub.setOffline('rojikodo-6110', false);
   await hub.advance(5000);
   eq(ra.status[ra.status.length - 1], 'reconnected');
   ok(a.send(a.hostId, { hi: 1 }));
   // 今度は本当に戻らない → 60秒過ぎで lost
-  hub.setOffline('tagiron-610610', true);
-  hub.kill('tagiron-610610'); await hub.flush();
+  hub.setOffline('rojikodo-6110', true);
+  hub.kill('rojikodo-6110'); await hub.flush();
   await hub.advance(58000);
   ok(ra.status.lastIndexOf('failed') < 0, '58秒ではまだ');
   await hub.advance(10000);
   eq(ra.status[ra.status.length - 1], 'failed');
-  deepEq(ra.closes[ra.closes.length - 1], ['tagiron-610610', 'lost']);
+  deepEq(ra.closes[ra.closes.length - 1], ['rojikodo-6110', 'lost']);
 });
 
 atest('wake（画面に戻った）: 再接続待ちを飛ばして即つなぎ直す・止まっていた分では即切らない', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport(), a = hub.makeTransport({ reconnectDelayMs: 4000, timeoutMs: 60000 });
   var ra = record(a), rh = record(h);
-  await h.host('620620'); await a.join('620620'); await hub.flush();
+  await h.host('6220'); await a.join('6220'); await hub.flush();
   hub.kill(a.id); await hub.flush();
   eq(ra.status[0], 'reconnecting');
   a.wake(); await hub.flush();             // 4秒待たずに
@@ -200,7 +200,7 @@ atest('Peer が壊れた: ホストは status failed(fatal)、クライアント
   var h = hub.makeTransport(), a = hub.makeTransport();
   var ra = record(a), rh = record(h);
   var hs = []; h.onStatus(function (s) { hs.push(s); });
-  await h.host('630630'); await a.join('630630'); await hub.flush();
+  await h.host('6330'); await a.join('6330'); await hub.flush();
   var oldId = a.id;
   hub.destroyPeer(oldId); await hub.flush();
   await hub.advance(1000);
@@ -209,7 +209,7 @@ atest('Peer が壊れた: ホストは status failed(fatal)、クライアント
   ok(h.peers().indexOf(a.id) >= 0);
   ok(a.send(a.hostId, { x: 1 })); await hub.flush();
   deepEq(rh.msgs[rh.msgs.length - 1], [a.id, { x: 1 }]);
-  hub.destroyPeer('tagiron-630630'); await hub.flush();
+  hub.destroyPeer('rojikodo-6330'); await hub.flush();
   ok(hs.some(function (s) { return s.type === 'failed' && s.fatal; }), 'host fatal');
   a.close(); h.close();
 });
@@ -217,10 +217,10 @@ atest('Peer が壊れた: ホストは status failed(fatal)、クライアント
 atest('host/join は1回だけ、close 後は reject', async function () {
   var hub = T.createMemoryHub();
   var h = hub.makeTransport();
-  await h.host('700700');
-  await rejects(h.host('700701'), /1回/);
+  await h.host('7700');
+  await rejects(h.host('7001'), /1回/);
   var c = hub.makeTransport(); c.close();
-  await rejects(c.join('700700'), /閉じ/);
+  await rejects(c.join('7700'), /閉じ/);
 });
 
 (async function () {

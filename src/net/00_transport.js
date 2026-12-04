@@ -16,12 +16,12 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
  *     reconnectDelayMs: 1000, // n 回目は min(n*delay, reconnectMaxDelayMs) 後に再試行
  *     reconnectMaxDelayMs: 5000,
  *     connectTimeoutMs: 10000,// join / 再接続 1 回あたりの待ち時間
- *     hostRetries: 5,         // ID 衝突時の別コード再試行回数
+ *     hostRetries: 10,        // ID 衝突時の別コード再試行回数
  *     randomCode: fn()->'123456', peerOptions: {...}（new Peer に渡す）
  *   }
  *
  * ■ インスタンス API（PeerJS 版・メモリ版共通）
- *   t.host(code?) -> Promise<{code, peerId}>   peerId = 'tagiron-' + 6桁。衝突時は別コードで最大5回再試行
+ *   t.host(code?) -> Promise<{code, peerId}>   peerId = 'rojikodo-' + 4桁。衝突時は別コードで最大10回再試行
  *   t.join(code)  -> Promise<{code, peerId, hostId}>  部屋が無ければ reject(Error '部屋が見つかりません')
  *   t.send(peerId, msg) -> boolean            つながっていなければ false
  *   t.broadcast(msg, exceptPeerId?) -> number 送った相手数（クライアントはホストにだけ届く）
@@ -56,12 +56,12 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
   'use strict';
 
   var G = (typeof window !== 'undefined') ? window : globalThis;
-  var PREFIX = 'tagiron-';
+  var PREFIX = 'rojikodo-';
 
   function defaultRandomCode() {
-    var n = Math.floor(Math.random() * 1000000);
+    var n = Math.floor(Math.random() * 10000);
     var s = String(n);
-    while (s.length < 6) s = '0' + s;
+    while (s.length < 4) s = '0' + s;
     return s;
   }
 
@@ -111,7 +111,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       reconnectMaxDelayMs: opts.reconnectMaxDelayMs != null ? opts.reconnectMaxDelayMs : 5000,
       probeMs: opts.probeMs != null ? opts.probeMs : 5000,
       connectTimeoutMs: opts.connectTimeoutMs || 10000,
-      hostRetries: opts.hostRetries || 5,
+      hostRetries: opts.hostRetries || 10,
       randomCode: opts.randomCode || defaultRandomCode
     };
     var timers = opts.timers || realTimers();
@@ -227,13 +227,13 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           throw toError(e, '部屋を作れませんでした');
         });
       }
-      var first = (code != null && /^\d{6}$/.test(String(code))) ? String(code) : o.randomCode();
+      var first = (code != null && /^\d{4}$/.test(String(code))) ? String(code) : o.randomCode();
       return tryOpen(first);
     }
 
     function join(code) {
       code = String(code == null ? '' : code).trim();
-      if (!/^\d{6}$/.test(code)) return Promise.reject(new Error('部屋コードは6桁の数字です'));
+      if (!/^\d{4}$/.test(code)) return Promise.reject(new Error('部屋コードは4桁の数字です'));
       var g = guardStart(); if (g) return g;
       t.code = code; t.hostId = PREFIX + code; t.isHost = false;
       return driver.open(null).then(function (id) {

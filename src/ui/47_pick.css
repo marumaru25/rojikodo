@@ -1,0 +1,31 @@
+/* 手牌を選ぶ画面（pick-*）: 1画面に収める */
+.pick-screen { height: 100%; display: flex; flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); gap: 8px; }
+.pick-top { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pick-back { min-height: 44px; padding: 0 12px; flex: none; }
+.pick-title { flex: 1; font-size: 18px; font-weight: 800; text-align: center; padding-right: 56px; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; }
+.pick-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, 1.4dvh, 12px); }
+.pick-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .9; word-break: keep-all; overflow-wrap: anywhere; }
+.pick-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 8px 6px; border-radius: 14px; background: rgba(0,0,0,.28); }
+.pick-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 64px; justify-content: center; }
+.pick-slot-empty { width: 44px; height: 54px; border-radius: 9px; border: 2px dashed rgba(255,255,255,.28); display: grid; place-items: center; font-size: 20px; font-weight: 800; color: rgba(255,255,255,.35); }
+.pick-slot-no { font-size: 12px; opacity: .7; font-weight: 700; }
+.pick-count { text-align: center; font-size: 15px; font-weight: 800; color: var(--accent, #e2b35a); min-height: 20px; }
+.pick-count.is-done { color: #7fe0a0; }
+.pick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1vh, 8px); flex: 1 1 auto; min-height: 0; align-content: center; }
+.pick-cell { position: relative; min-height: 48px; border-radius: 10px; background: rgba(255,255,255,.06); border: 2px solid transparent; display: grid; place-items: center; padding: 4px 0; transition: background .15s, border-color .15s; }
+.pick-cell.is-on { background: rgba(226,179,90,.22); border-color: var(--accent, #e2b35a); }
+.pick-cell.is-full { opacity: .4; }
+.pick-check { position: absolute; top: 2px; right: 4px; font-size: 13px; font-weight: 900; color: var(--accent, #e2b35a); }
+.pick-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick-tool { min-height: 44px; font-size: 15px; }
+.pick-foot { display: flex; flex-direction: column; gap: 6px; }
+.pick-ok { min-height: 52px; font-size: 18px; }
+.pick-ok:disabled { opacity: .45; }
+.pick-hint { margin: 0; text-align: center; font-size: 13px; opacity: .75; }
+.pick-p { margin: 0; }
+.pick-cap { font-size: 13px; opacity: .8; margin-bottom: 4px; text-align: center; }
+.pick-wait { align-items: center; justify-content: center; text-align: center; gap: 16px; }
+.pick-wait-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255,255,255,.18); border-top-color: var(--accent, #e2b35a); animation: pick-spin 1s linear infinite; }
+@keyframes pick-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pick-wait-spin { animation: none; } .pick-cell { transition: none; } }
+@media (min-width: 760px) { .pick-screen { max-width: 520px; margin: 0 auto; width: 100%; } }

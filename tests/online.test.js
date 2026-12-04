@@ -64,7 +64,7 @@ atest('ロビー: 名前重複は(2)、最大4席、1人では開始できない
   var lobbies = [];
   h.onLobby(function (lb) { lobbies.push(lb); });
   var r = await h.host('たろう');
-  ok(/^\d{6}$/.test(r.code), '6桁コード');
+  ok(/^\d{4}$/.test(r.code), '4桁コード');
   await rejects(h.start(), /2人以上/);
   var aLobby = null;
   a.onLobby(function (lb) { aLobby = lb; });
@@ -89,7 +89,7 @@ atest('ロビー: 名前重複は(2)、最大4席、1人では開始できない
   b.leave();
   await waitFor(function () { return h._debug.seats().length === 3; }, 'leave in lobby');
   deepEq(h._debug.seats().map(function (s) { return s.name; }), ['たろう', 'たろう(2)', 'じろう']);
-  await rejects(d.join('000000', 'x'), /見つかりません/);
+  await rejects(d.join('0000', 'x'), /見つかりません/);
   h.leave(); await hub.flush();
 });
 

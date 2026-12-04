@@ -82,7 +82,7 @@
       // 名前に「CPU」を入れない（UI が CPU バッジを付けるので「CPU [CPU]」と重複するため）
       players.push({ name: CPU_NAMES[i - 1], isCPU: true, cpuLevel: level });
     }
-    var o = { mode: 'cpu', numPlayers: n, players: players, humanIdxs: [0], viewerPolicy: 'fixed' };
+    var o = { mode: 'cpu', numPlayers: n, players: players, humanIdxs: [0], viewerPolicy: 'fixed', rules: opts.rules };
     if (opts.seed != null) o.seed = opts.seed;
     if (typeof opts.cpuDelayMs === 'number') o.cpuDelayMs = opts.cpuDelayMs;
     return TG.Session.createLocal(o);
@@ -102,7 +102,8 @@
     }
     var o = {
       mode: 'hotseat', numPlayers: n, players: players,
-      humanIdxs: players.map(function (_, k) { return k; }), viewerPolicy: 'hotseat'
+      humanIdxs: players.map(function (_, k) { return k; }), viewerPolicy: 'hotseat',
+      rules: opts.rules
     };
     if (opts.seed != null) o.seed = opts.seed;
     return TG.Session.createLocal(o);
@@ -178,6 +179,7 @@
 
     var state = null, listeners = [], left = false;
     var startedAt = 0, endedAt = null, newBest = false, hints = 0;
+    var autoMemo = !(opts.rules && opts.rules.autoMemo === false);
     var candCache = { key: null, val: null };
 
     function emit(ev) {
@@ -271,7 +273,7 @@
       },
 
       candidates: function () {
-        if (state.phase === 'over') return null;
+        if (!autoMemo || state.phase === 'over') return null;
         var key = state.log.length;
         if (candCache.key === key) return candCache.val;
         var val = null;
@@ -283,6 +285,8 @@
 
       targetCount: function () { return 5; },
       targetLabel: function () { return players[CPU].name + 'の手'; },
+      rules: function () { return { handMode: 'random', autoMemo: autoMemo }; },
+      pickPending: function () { return null; },
 
       // 新しい session を返す（説明「練習セッションの追加メソッド」）
       rematch: function () {

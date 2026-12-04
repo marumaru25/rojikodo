@@ -350,6 +350,48 @@ later('practice: 他人の手・leave 後は reject', function () {
 });
 
 // ------------------------------------------------------------ 非同期テストを順に実行
+later('hotseat: 手牌を自分で選ぶ → 2人とも選ぶまで始まらない／自動メモOFF', function () {
+  var s = S.hotseat({ numPlayers: 2, names: ['あ', 'い'], cpuDelayMs: 0, seed: 7, rules: { handMode: 'pick', autoMemo: false } });
+  deepEq(s.rules(), { handMode: 'pick', autoMemo: false });
+  var p0 = s.pickPending();
+  ok(p0 && p0.idx === 0, '最初は席0');
+  eq(s.isMyTurn(), false);
+  eq(s.candidates(), null);
+  var h0 = [{ n: 1, c: 'R' }, { n: 3, c: 'B' }, { n: 5, c: 'Y' }, { n: 6, c: 'R' }, { n: 9, c: 'B' }];
+  var h1 = [{ n: 9, c: 'B' }, { n: 1, c: 'R' }, { n: 0, c: 'B' }, { n: 4, c: 'R' }, { n: 8, c: 'R' }]; // 未ソート・重複タイルあり
+  return s.submitPick(0, h0).then(function () {
+    eq(s.pickPending().idx, 1);
+    return s.submitPick(1, h1);
+  }).then(function () {
+    eq(s.pickPending(), null);
+    var st = s.getState();
+    eq(TG.Tiles.handKey(st.players[0].hand), 'R1,B3,Y5,R6,B9');
+    eq(TG.Tiles.handKey(st.players[1].hand), 'B0,R1,R4,R8,B9');
+    eq(s.candidates(), null, '自動メモOFF');
+    s.leave();
+  });
+});
+
+later('cpu: 手牌を選ぶ／自動メモON なら候補は自分の手を除外しない（相手は自分用の20枚から）', function () {
+  var s = S.cpu({ numPlayers: 2, cpuLevel: 'easy', cpuDelayMs: 0, seed: 3, rules: { handMode: 'pick', autoMemo: true } });
+  ok(s.pickPending(), 'pick 待ち');
+  var mine = [{ n: 0, c: 'R' }, { n: 0, c: 'B' }, { n: 1, c: 'R' }, { n: 1, c: 'B' }, { n: 2, c: 'R' }];
+  return s.submitPick(0, mine).then(function () {
+    eq(s.pickPending(), null);
+    var c = s.candidates();
+    ok(Array.isArray(c) && c.length > 3003, '候補数 ' + (c && c.length));
+    ok(c.some(function (x) { return x.hand.some(function (t) { return t.n === 0 && t.c === 'R'; }); }), '自分と同じタイルも候補に残る');
+    s.leave();
+  });
+});
+
+later('practice: 自動メモOFF なら候補なし', function () {
+  var s = S.practice({ rules: { autoMemo: false } });
+  eq(s.candidates(), null);
+  eq(s.rules().autoMemo, false);
+  s.leave();
+});
+
 (function runAll() {
   var i = 0;
   function next() {

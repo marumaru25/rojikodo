@@ -467,7 +467,7 @@ async function scenarioOnline(browser) {
     if (!(await A.clickText('.home-primary', '部屋を作る'))) A.bug('「部屋を作る」が押せない');
     await A.wait(800);
     var code = (await page.locator('.home-code-digit').allTextContents()).join('');
-    if (!/^\d{6}$/.test(code)) { A.bug('ロビーに6桁の部屋コードが出ない: "' + code + '"'); await A.check('lobby_nocode'); return; }
+    if (!/^\d{4}$/.test(code)) { A.bug('ロビーに4桁の部屋コードが出ない: "' + code + '"'); await A.check('lobby_nocode'); return; }
     A.log('部屋コード ' + code);
     await A.check('lobby_alone');
     // ゲスト（同じページ内の別インスタンス。AI で自動プレイ）

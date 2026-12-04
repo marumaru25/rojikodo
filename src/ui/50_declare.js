@@ -49,7 +49,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
     // 候補が渡されていなくても、自動メモがONなら今の対局の候補を「候補から選ぶ」に出す（メモと同じ情報）
     if (!cands) {
       try {
-        var on = TG.UI.settings && TG.UI.settings.get ? TG.UI.settings.get('autoMemo') !== false : false;
+        var on = TG.UI.autoMemoOn ? TG.UI.autoMemoOn() : (TG.UI.settings && TG.UI.settings.get ? TG.UI.settings.get('autoMemo') !== false : false);
         var ss = TG.App && TG.App.session;
         if (on && ss && typeof ss.candidates === 'function' &&
             ss.targetCount && ss.targetCount() === count) {

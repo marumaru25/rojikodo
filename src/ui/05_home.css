@@ -322,3 +322,29 @@
   .home-logo-tile, .rules-anim, .home-dots i, .home-intro-btn { animation: none !important; }
   .home-mode, .home-primary, .home-secondary, .home-switch, .home-switch-knob, .home-seg-btn { transition: none !important; }
 }
+
+/* ==== ルール設定（開始前・ロビー） ==== */
+.home-rules { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.home-rule-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: center; gap: 8px; }
+.home-rule-name { font-size: 14px; font-weight: 800; opacity: .9; }
+.home-rule-row .home-seg-btn { padding: 7px 4px; min-height: 44px; }
+.home-rule-row .home-seg-main { font-size: 15px; }
+.home-rule-note { margin: 0; font-size: 12px; }
+.home-rules-ro .home-rule-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-rule-chip { font-size: 14px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.08); }
+/* 待合室: コードとコピーを横並び、ルールはコンパクトに（小さい画面でも1画面に） */
+.home-lobby-coderow { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.home-lobby .home-lobby-codecard { padding: 10px 14px; gap: 6px; }
+.home-lobby .home-code-digit { height: 46px; font-size: 26px; }
+.home-lobby .home-lobby-code { min-height: 48px; }
+.home-lobby .home-rule-note { display: none; }
+.home-lobby .home-rule-row .home-seg-sub { display: none; }
+.home-lobby .home-rule-row .home-seg-btn { min-height: 44px; padding: 6px 4px; }
+.home-lobby .home-rules { gap: 6px; margin-top: 2px; }
+@media (max-height: 700px) {
+  .home-lobby .home-body { gap: 8px; }
+  .home-lobby .home-code-digit { height: 40px; font-size: 22px; }
+  .home-lobby .home-lobby-code { min-height: 42px; gap: 4px; }
+  .home-lobby .home-lobby-hint { margin: 0; }
+}
+.home-lobby .home-rule-row .home-seg-btn { justify-content: center; }

@@ -87,6 +87,17 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   // ---------------------------------------------------------------- settings
   var SETTINGS_KEY = 'tagiron.settings.v1';
   var DEFAULTS = { sound: true, autoMemo: true, cpuSpeed: 'normal', name: '' };
+  // いまの対局で自動メモが使えるか（ルール設定が優先。なければ端末の設定）
+  function autoMemoOn(session) {
+    try {
+      var ss = session || (TG.App && TG.App.session);
+      if (ss && typeof ss.rules === 'function') {
+        var r = ss.rules();
+        if (r && typeof r.autoMemo === 'boolean') return r.autoMemo;
+      }
+    } catch (e) { /* 下へ */ }
+    try { return TG.UI.settings.get('autoMemo') !== false; } catch (e) { return true; }
+  }
   var mem = null;
   var listeners = [];
   function loadSettings() {
@@ -101,6 +112,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   function saveSettings() {
     try { if (G.localStorage) G.localStorage.setItem(SETTINGS_KEY, JSON.stringify(mem)); } catch (e) { /* メモリだけ */ }
   }
+  UI.autoMemoOn = autoMemoOn;
   UI.settings = {
     defaults: DEFAULTS,
     get: function (key) {
