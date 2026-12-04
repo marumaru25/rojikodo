@@ -1912,40 +1912,6 @@ body::after {
 }
 
 </style>
-<style>/* ==== src/ui/47_pick.css ==== */
-/* 手牌を選ぶ画面（pick-*）: 1画面に収める */
-.pick-screen { height: 100%; display: flex; flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); gap: 8px; }
-.pick-top { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.pick-back { min-height: 44px; padding: 0 12px; flex: none; }
-.pick-title { flex: 1; font-size: 18px; font-weight: 800; text-align: center; padding-right: 56px; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.3; }
-.pick-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, 1.4dvh, 12px); }
-.pick-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .9; word-break: keep-all; overflow-wrap: anywhere; }
-.pick-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 8px 6px; border-radius: 14px; background: rgba(0,0,0,.28); }
-.pick-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 64px; justify-content: center; }
-.pick-slot-empty { width: 44px; height: 54px; border-radius: 9px; border: 2px dashed rgba(255,255,255,.28); display: grid; place-items: center; font-size: 20px; font-weight: 800; color: rgba(255,255,255,.35); }
-.pick-slot-no { font-size: 12px; opacity: .7; font-weight: 700; }
-.pick-count { text-align: center; font-size: 15px; font-weight: 800; color: var(--accent, #e2b35a); min-height: 20px; }
-.pick-count.is-done { color: #7fe0a0; }
-.pick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1vh, 8px); flex: 1 1 auto; min-height: 0; align-content: center; }
-.pick-cell { position: relative; min-height: 48px; border-radius: 10px; background: rgba(255,255,255,.06); border: 2px solid transparent; display: grid; place-items: center; padding: 4px 0; transition: background .15s, border-color .15s; }
-.pick-cell.is-on { background: rgba(226,179,90,.22); border-color: var(--accent, #e2b35a); }
-.pick-cell.is-full { opacity: .4; }
-.pick-check { position: absolute; top: 2px; right: 4px; font-size: 13px; font-weight: 900; color: var(--accent, #e2b35a); }
-.pick-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pick-tool { min-height: 44px; font-size: 15px; }
-.pick-foot { display: flex; flex-direction: column; gap: 6px; }
-.pick-ok { min-height: 52px; font-size: 18px; }
-.pick-ok:disabled { opacity: .45; }
-.pick-hint { margin: 0; text-align: center; font-size: 13px; opacity: .75; }
-.pick-p { margin: 0; }
-.pick-cap { font-size: 13px; opacity: .8; margin-bottom: 4px; text-align: center; }
-.pick-wait { align-items: center; justify-content: center; text-align: center; gap: 16px; }
-.pick-wait-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255,255,255,.18); border-top-color: var(--accent, #e2b35a); animation: pick-spin 1s linear infinite; }
-@keyframes pick-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .pick-wait-spin { animation: none; } .pick-cell { transition: none; } }
-@media (min-width: 760px) { .pick-screen { max-width: 520px; margin: 0 auto; width: 100%; } }
-
-</style>
 <style>/* ==== src/ui/50_declare.css ==== */
 /* U7 宣言ダイアログ（decl-*）と結果画面（res-*） */
 
@@ -2822,29 +2788,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
   }
 
   // ---------------------------------------------------------------- create
-  var HAND_SIZE_2P = 5;
-  // 自分用の20枚から5枚をランダムに選ぶ（選ぶモードで手を決めなかった人・CPU用）
-  function randomHand(rng) {
-    var pool = TG.Tiles.shuffle(TG.Tiles.ALL.slice(), rng);
-    return TG.Tiles.sort(pool.slice(0, HAND_SIZE_2P));
-  }
-  // 選んだ手が正しいか確かめて、ソートして返す
-  function validatePickedHand(hand) {
-    if (!Array.isArray(hand) || hand.length !== HAND_SIZE_2P) fail('手は5枚えらんでください');
-    var count = {};
-    var out = hand.map(function (t) {
-      if (!t || typeof t.n !== 'number' || t.n < 0 || t.n > 9 || Math.floor(t.n) !== t.n) fail('タイルが正しくありません');
-      var c = t.n === 5 ? 'Y' : t.c;
-      if (t.n === 5 && t.c !== 'Y') fail('5は黄色だけです');
-      if (t.n !== 5 && c !== 'R' && c !== 'B') fail('色は赤か青です');
-      var k = c + t.n;
-      count[k] = (count[k] || 0) + 1;
-      if (count[k] > (c === 'Y' ? 2 : 1)) fail('同じタイルは1枚まで（黄5は2枚まで）です');
-      return { n: t.n, c: c };
-    });
-    return TG.Tiles.sort(out);
-  }
-
   function create(opts) {
     opts = opts || {};
     var numPlayers = opts.numPlayers;
@@ -2854,19 +2797,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     var rng = TG.Tiles.makeRng(seed);
 
     var dealt = TG.Tiles.deal(numPlayers, rng);
-    // ルール設定: handMode 'random'（配る）| 'pick'（各自が自分の手を選ぶ。2人戦のみ）, autoMemo（自動メモを使えるか）
-    var rules = {
-      handMode: (opts.rules && opts.rules.handMode === 'pick' && numPlayers === 2) ? 'pick' : 'random',
-      autoMemo: !(opts.rules && opts.rules.autoMemo === false)
-    };
-    if (rules.handMode === 'pick') {
-      // 選ぶモードでは、2人がそれぞれ自分用の20枚から選ぶ（同じタイルを2人が持つこともある）
-      var given = opts.hands || [];
-      dealt = { hands: [], center: null };
-      for (var hi = 0; hi < numPlayers; hi++) {
-        dealt.hands.push(given[hi] ? validatePickedHand(given[hi]) : randomHand(rng));
-      }
-    }
     var deck = TG.Tiles.shuffle(TG.Cards.deckFor(numPlayers).slice(), rng);
     var field = deck.slice(0, FIELD_SIZE);
     deck = deck.slice(FIELD_SIZE);
@@ -2888,7 +2818,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
     return {
       numPlayers: numPlayers,
-      rules: rules,
       players: players,
       center: numPlayers === 2 ? null : clone(dealt.center),
       deck: deck,
@@ -3064,9 +2993,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     create: create,
     legalActions: legalActions,
     apply: apply,
-    viewFor: viewFor,
-    validatePickedHand: validatePickedHand,
-    HAND_SIZE_2P: HAND_SIZE_2P
+    viewFor: viewFor
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = TG.Game;
@@ -3249,8 +3176,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
     var me = view.players[observerIdx];
     if (!me || !me.hand) throw new Error('TG.Solver: observer hand is not visible');
     var k = np === 4 ? 4 : 5;
-    // 手を各自で選ぶモードでは、相手は自分用の20枚から選んでいるので、自分の手は手がかりにならない
-    var unknown = unknownTiles(view.rules && view.rules.handMode === 'pick' ? [] : me.hand);
+    var unknown = unknownTiles(me.hand);
     var sp = getSpace(unknown, k);
     var target = parseTarget(view, observerIdx, targetSpec);
     var others = [];
@@ -3906,7 +3832,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
   function fallbackGuess(view, playerIdx) {
     var size = targetSize(view);
     var me = view.players && view.players[playerIdx];
-    var mine = (view.rules && view.rules.handMode === 'pick') ? [] : ((me && me.hand) || []);
+    var mine = (me && me.hand) || [];
     var used = {};
     mine.forEach(function (t) { var k = t.c + t.n; used[k] = (used[k] || 0) + 1; });
     var all = (TG.Tiles && TG.Tiles.ALL) ? TG.Tiles.ALL.slice() : defaultAll();
@@ -4409,12 +4335,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     var paused = false;
     var pending = null; // hotseat: 未表示の pass
     var gen = 0; // rematch でタイマーを無効化するための世代
-    // ルール設定（開始前に決める）: handMode 'random'|'pick', autoMemo true|false
-    var rules = {
-      handMode: opts.rules && opts.rules.handMode === 'pick' && numPlayers === 2 ? 'pick' : 'random',
-      autoMemo: !(opts.rules && opts.rules.autoMemo === false)
-    };
-    var picking = null; // 手を選ぶ途中: まだ選んでいない人間の席の配列
+    // ルール設定（開始前に決める）: autoMemo true|false
+    var rules = { autoMemo: !(opts.rules && opts.rules.autoMemo === false) };
     var candCache = { key: null, val: null };
 
     function isHuman(i) { return humans.indexOf(i) >= 0; }
@@ -4473,7 +4395,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     // ------------------------------------------------------------ CPU
     function scheduleCPU() {
       clearTimer();
-      if (left || paused || picking || !state || state.phase === 'over') return;
+      if (left || paused || !state || state.phase === 'over') return;
       var t = state.turn;
       if (!state.players[t] || !state.players[t].isCPU || isHuman(t)) return;
       var myGen = gen;
@@ -4529,19 +4451,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       clearTimer();
       pending = null;
       var holder = viewer;
-      state = TG.Game.create({ numPlayers: numPlayers, players: players, seed: seed, rules: rules });
+      state = TG.Game.create({ numPlayers: numPlayers, players: players, seed: seed });
       candCache.key = null;
-      if (rules.handMode === 'pick') {
-        // 人間はそれぞれ自分の手を選ぶ（CPU の手は自分用の20枚からランダム）。選び終わるまで対局は始まらない
-        picking = humans.slice();
-        viewer = picking[0];
-        return;
-      }
-      begin(holder, keepViewer);
-    }
-
-    // 手が決まったあと: 最初に画面を見る人と、端末を渡す案内（hotseat）
-    function begin(holder, keepViewer) {
       viewer = humans[0];
       if (policy === 'hotseat') {
         var t = state.turn;
@@ -4565,26 +4476,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       scheduleCPU();
     }
 
-    // 手を選び終えた（UI の 'pick' 画面から呼ぶ）
-    function submitPick(idx, hand) {
-      if (left) throw new Error('この対戦は終了しています');
-      if (!picking || picking.indexOf(idx) < 0) throw new Error('いまは手を選べません');
-      var picked = TG.Game.validatePickedHand(hand); // 不正なら throw
-      var next = clone(state);
-      next.players[idx].hand = picked;
-      state = next;
-      picking.splice(picking.indexOf(idx), 1);
-      candCache.key = null;
-      if (picking.length) {
-        viewer = picking[0];
-      } else {
-        picking = null;
-        // hotseat: 最後に選んだ人が端末を持っている。先攻がほかの人なら渡す案内を出す
-        begin(idx, true);
-      }
-      emit({ type: 'update' });
-    }
-
     // ------------------------------------------------------------ public
     var session = {
       mode: opts.mode || 'cpu',
@@ -4596,14 +4487,13 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       getView: function () { return TG.Game.viewFor(state, viewer); },
 
       isMyTurn: function () {
-        return !left && !picking && !!state && state.phase !== 'over' && !pending && state.turn === viewer && isHuman(viewer);
+        return !left && !!state && state.phase !== 'over' && !pending && state.turn === viewer && isHuman(viewer);
       },
 
       act: function (action) {
         return new Promise(function (resolve, reject) {
           try {
             if (left) throw new Error('この対戦は終了しています');
-            if (picking) throw new Error('まだ手を選んでいる途中です');
             if (!action || typeof action !== 'object') throw new Error('アクションが不正です');
             var a = clone(action);
             if (a.by == null) a.by = viewer;
@@ -4632,7 +4522,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       },
 
       candidates: function () {
-        if (!rules.autoMemo || picking) return null; // 自動メモOFFのルールなら候補は出さない
+        if (!rules.autoMemo) return null; // 自動メモOFFのルールなら候補は出さない
         if (!state || state.phase === 'over') return null;
         var key = viewer + ':' + state.log.length;
         if (candCache.key === key) return candCache.val;
@@ -4672,17 +4562,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       ackPass: ackPass,
       getState: function () { return clone(state); },
       humanIdxs: function () { return humans.slice(); },
-      // ---- ルール設定と手を選ぶ
-      rules: function () { return { handMode: rules.handMode, autoMemo: rules.autoMemo }; },
-      // 手を選ぶ番の人（いなければ null）。UI はこれが null でなければ 'pick' 画面を出す
-      pickPending: function () {
-        return picking && picking.length ? { idx: picking[0], name: state.players[picking[0]].name, isFirst: picking.length === humans.length } : null;
-      },
-      submitPick: function (idx, hand) {
-        return new Promise(function (resolve, reject) {
-          try { submitPick(idx, hand); resolve(); } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); }
-        });
-      }
+      // ---- ルール設定
+      rules: function () { return { autoMemo: rules.autoMemo }; }
     };
 
     start(opts.seed != null ? opts.seed : newSeed());
@@ -4986,8 +4867,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
       targetCount: function () { return 5; },
       targetLabel: function () { return players[CPU].name + 'の手'; },
-      rules: function () { return { handMode: 'random', autoMemo: autoMemo }; },
-      pickPending: function () { return null; },
+      rules: function () { return { autoMemo: autoMemo }; },
 
       // 新しい session を返す（説明「練習セッションの追加メソッド」）
       rematch: function () {
@@ -5780,8 +5660,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     // ---- host 側
     var seats = [];            // [{name, isCPU, cpuLevel, connected, token, pid, dropTimer, self?, replaced?}]
     var state = null;          // TG.Game state（ホストだけが持つ）
-    // 部屋のルール（ホストが開始前に決める）: handMode 'random'|'pick', autoMemo true|false
-    var roomRules = { handMode: 'random', autoMemo: true };
+    // 部屋のルール（ホストが開始前に決める）: autoMemo true|false
+    var roomRules = { autoMemo: true };
     var gameId = 0;
     var cpuTimer = null;
     var hostSession = null;
@@ -5922,40 +5802,11 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         }
       } else if (msg.type === 'bye') {
         onSeatLeft(idx);
-      } else if (msg.type === 'pick') {
-        var pr = hostPick(idx, msg.hand);
-        send(pid, { type: 'actResult', reqId: msg.reqId, ok: pr.ok, error: pr.error || null });
       }
-    }
-
-    // 手を選ぶモード: 各自が選んだ手を受け取る。全員そろったら対局開始
-    function hostPick(idx, hand) {
-      if (!state || !state.picking || state.picking.indexOf(idx) < 0) return { ok: false, error: 'いまは手を選べません' };
-      var picked;
-      try { picked = TG.Game.validatePickedHand(hand); } catch (e) { return { ok: false, error: e.message }; }
-      state = clone(state);
-      state.players[idx].hand = picked;
-      state.picking.splice(state.picking.indexOf(idx), 1);
-      if (!state.picking.length) {
-        delete state.picking;
-        statusAll('2人とも手を決めました。スタート！');
-      }
-      afterChange();
-      return { ok: true };
-    }
-    // 手を選んでいる途中で CPU に替わった席は、ランダムの手のまま決定扱い
-    function dropFromPicking(idx) {
-      if (!state || !state.picking) return;
-      var k = state.picking.indexOf(idx);
-      if (k < 0) return;
-      state.picking.splice(k, 1);
-      if (!state.picking.length) delete state.picking;
-      afterChange();
     }
 
     function hostApply(idx, action) {
       if (!state) return { ok: false, error: 'ゲームが始まっていません' };
-      if (state.picking) return { ok: false, error: 'まだ手を選んでいる途中です' };
       if (!action || typeof action !== 'object') return { ok: false, error: 'アクションが不正です' };
       if (action.by !== idx) return { ok: false, error: 'あなたの手番ではありません' };
       if (seats[idx] && seats[idx].isCPU) return { ok: false, error: 'この席はCPUが操作しています' };
@@ -6020,7 +5871,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       s.isCPU = true; s.replaced = true; s.cpuLevel = DEFAULTS.cpuLevel;
       state.players[idx].isCPU = true; state.players[idx].cpuLevel = s.cpuLevel;
       if (text) statusAll(text);
-      dropFromPicking(idx);
       emitLobby(); broadcastLobby();
       scheduleCPU();
     }
@@ -6059,7 +5909,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       if (role !== 'host') return Promise.reject(err('ホストだけができる操作です'));
       if (state) return Promise.reject(err('ゲーム中は変更できません'));
       r = r || {};
-      if (r.handMode === 'pick' || r.handMode === 'random') roomRules.handMode = r.handMode;
       if (typeof r.autoMemo === 'boolean') roomRules.autoMemo = r.autoMemo;
       emitLobby(); broadcastLobby();
       return Promise.resolve(clone(roomRules));
@@ -6082,14 +5931,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         numPlayers: seats.length,
         players: seats.map(function (s) { return { name: s.name, isCPU: s.isCPU, cpuLevel: s.cpuLevel }; }),
         seed: opts.seedFn ? opts.seedFn(gameId) : undefined,
-        rules: clone(roomRules)
       });
-      if (state.rules && state.rules.handMode === 'pick') {
-        // 人間の席はそれぞれ手を選ぶ（CPU の席はランダムの手のまま）
-        var pk = [];
-        seats.forEach(function (st, i) { if (!st.isCPU) pk.push(i); });
-        if (pk.length) state.picking = pk;
-      }
+      state.rules = clone(roomRules); // 自動メモのON/OFFなど（各自の view に載る）
       for (var i = 1; i < seats.length; i++) sendStart(i);
     }
 
@@ -6121,12 +5964,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
           scheduleCPU();
           return Promise.resolve();
         },
-        leave: function () { leave(); },
-        pick: function (hand) {
-          if (sg !== gen || closed) return Promise.reject(err('部屋は閉じています'));
-          var r = hostPick(0, hand);
-          return r.ok ? Promise.resolve() : Promise.reject(err(r.error));
-        }
+        leave: function () { leave(); }
       });
       emitLobby(); broadcastLobby();
       var sess = hostSession;
@@ -6136,7 +5974,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }
 
     function scheduleCPU() {
-      if (cpuTimer || closed || !state || state.picking || state.phase === 'over') return;
+      if (cpuTimer || closed || !state || state.phase === 'over') return;
       var t = state.turn;
       if (!seats[t] || !seats[t].isCPU) return;
       cpuTimer = tm.setTimeout(function () {
@@ -6289,8 +6127,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
                 clientSession._emit({ type: 'status', text: 'ホストに「もう一戦」をお願いしました' });
                 return Promise.resolve();
               },
-              leave: function () { leave(); },
-              pick: function (hand) { return cg === gen ? clientPick(hand) : Promise.reject(err('部屋を出ています')); }
+              leave: function () { leave(); }
             });
             var sess = clientSession;
             startFns.slice().forEach(function (fn) { safeCall(fn, sess); });
@@ -6326,18 +6163,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       return new Promise(function (resolve, reject) {
         pending[id] = { resolve: resolve, reject: reject };
         if (!tr.send(tr.hostId, { type: 'act', reqId: id, action: a })) {
-          delete pending[id];
-          reject(err('送信できませんでした'));
-        }
-      });
-    }
-
-    function clientPick(hand) {
-      if (closed || !linkUp) return Promise.reject(err('ホストとつながっていません。少し待ってね'));
-      var id = ++reqSeq;
-      return new Promise(function (resolve, reject) {
-        pending[id] = { resolve: resolve, reject: reject };
-        if (!tr.send(tr.hostId, { type: 'pick', reqId: id, hand: clone(hand) })) {
           delete pending[id];
           reject(err('送信できませんでした'));
         }
@@ -6458,7 +6283,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       viewerIdx: function () { return viewer; },
       getView: function () { return view; },
       isMyTurn: function () {
-        return connected && !!view && !view.picking && view.phase !== 'over' && view.turn === viewer &&
+        return connected && !!view && view.phase !== 'over' && view.turn === viewer &&
           !(view.players[viewer] && view.players[viewer].eliminated);
       },
       act: function (action) {
@@ -6471,7 +6296,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         return function () { subs = subs.filter(function (f) { return f !== fn; }); };
       },
       candidates: function () {
-        if (!view || view.picking || (view.rules && view.rules.autoMemo === false)) return null; // 自動メモOFFのルール
+        if (!view || (view.rules && view.rules.autoMemo === false)) return null; // 自動メモOFFのルール
         if (!view.players[viewer] || !view.players[viewer].hand || !TG.Solver) return null;
         var key = s.gameId + ':' + view.log.length + ':' + view.phase;
         if (candCache.key === key) return candCache.val;
@@ -6485,18 +6310,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       isHost: function () { return !!o.isHost; },
       rules: function () {
         var r = (view && view.rules) || {};
-        return { handMode: r.handMode === 'pick' ? 'pick' : 'random', autoMemo: r.autoMemo !== false };
-      },
-      // 手を選ぶ番なら {idx,name}、自分は選び終えて相手待ちなら {waiting:true, names}、選ぶ段階でなければ null
-      pickPending: function () {
-        if (!view || !view.picking || !view.picking.length) return null;
-        if (view.picking.indexOf(viewer) >= 0) return { idx: viewer, name: view.players[viewer].name, isFirst: true };
-        return { waiting: true, names: view.picking.map(function (i) { return view.players[i] && view.players[i].name; }) };
-      },
-      submitPick: function (idx, hand) {
-        if (!connected) return Promise.reject(err('通信が切れています'));
-        if (idx !== viewer) return Promise.reject(err('自分の手だけ選べます'));
-        return o.pick ? o.pick(hand) : Promise.reject(err('手を選べません'));
+        return { autoMemo: r.autoMemo !== false };
       },
       isConnected: function () { return connected; },
       rematch: function () { return o.rematch(); },
@@ -7375,39 +7189,20 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   }
 
   // ---------- ルール設定（ゲームを始める前に決める） ----------
-  var HAND_OPTS = [
-    { value: 'random', label: 'ランダム', sub: '配られる5枚' },
-    { value: 'pick', label: '自分で選ぶ', sub: '好きな5枚' }
-  ];
   var MEMO_OPTS = [
     { value: true, label: 'あり', sub: '自動で消す' },
     { value: false, label: 'なし', sub: '自分で考える' }
   ];
   function currentRules() {
-    return { handMode: getS('handMode') === 'pick' ? 'pick' : 'random', autoMemo: getS('autoMemo') !== false };
+    return { autoMemo: getS('autoMemo') !== false };
   }
-  // opts: { hand: true/false（手牌の決め方を出すか）, onChange(rules), rules（初期値） }
+  // opts: { onChange(rules), rules（初期値） }
   function rulesBlock(opts) {
     opts = opts || {};
     var r = opts.rules || currentRules();
-    function changed() { if (opts.onChange) opts.onChange({ handMode: r.handMode, autoMemo: r.autoMemo }); }
-    var handNote = el('div', { class: 'home-note home-rule-note' });
-    function drawHandNote() {
-      handNote.textContent = r.handMode === 'pick'
-        ? '2人とも好きな5枚を選びます（相手と同じタイルを選んでもOK）'
-        : '20枚の中から5枚ずつ配ります';
-    }
-    drawHandNote();
+    function changed() { if (opts.onChange) opts.onChange({ autoMemo: r.autoMemo }); }
     return el('div', { class: 'home-rules' },
       el('div', { class: 'home-label' }, '📋 ルール設定'),
-      opts.hand === false ? null : el('div', { class: 'home-rule-row' },
-        el('div', { class: 'home-rule-name' }, '手牌'),
-        segmented(HAND_OPTS, r.handMode, function (v) {
-          r.handMode = v; drawHandNote();
-          if (!opts.noSave) setS('handMode', v);
-          changed();
-        })),
-      opts.hand === false ? null : handNote,
       el('div', { class: 'home-rule-row' },
         el('div', { class: 'home-rule-name' }, '自動メモ'),
         segmented(MEMO_OPTS, r.autoMemo, function (v) {
@@ -7486,10 +7281,10 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
           el('li', null, 'CPUは質問してこないので、自分のペースで考えられます'),
           el('li', null, '質問した回数とかかった時間が記録されます'),
           el('li', null, '少ない質問で当てるほど上手！ベスト記録をめざそう'))),
-      rulesBlock({ hand: false })
+      rulesBlock()
     ]);
     var btn = el('button', { type: 'button', class: 'home-primary', onclick: function () {
-      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal', rules: { handMode: 'random', autoMemo: currentRules().autoMemo } }, btn);
+      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal', rules: currentRules() }, btn);
     } }, '練習をはじめる！');
     add(foot, btn);
   }
@@ -7763,26 +7558,25 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
       }
 
       // ルール設定: ホストが決める（ゲストは見るだけ）
-      var rr = info.rules || { handMode: 'random', autoMemo: true };
+      var rr = { autoMemo: !(info.rules && info.rules.autoMemo === false) };
       if (info.isHost && !appliedSaved && TG.Net && TG.Net.setRules) {
         // 前回えらんだルールを、この部屋の初期値にする
         appliedSaved = true;
         var saved = currentRules();
-        if (saved.handMode !== rr.handMode || saved.autoMemo !== rr.autoMemo) netCall(function () { return TG.Net.setRules(saved); });
+        if (saved.autoMemo !== rr.autoMemo) netCall(function () { return TG.Net.setRules(saved); });
       }
-      var rk = (info.isHost ? 'h' : 'g') + rr.handMode + rr.autoMemo;
+      var rk = (info.isHost ? 'h' : 'g') + rr.autoMemo;
       if (rk !== rulesKey) {
         rulesKey = rk;
         rulesWrap.textContent = '';
         if (info.isHost) {
-          add(rulesWrap, rulesBlock({ rules: { handMode: rr.handMode, autoMemo: rr.autoMemo }, onChange: function (r) {
+          add(rulesWrap, rulesBlock({ rules: { autoMemo: rr.autoMemo }, onChange: function (r) {
             netCall(function () { return TG.Net.setRules(r); });
           } }));
         } else {
           add(rulesWrap, el('div', { class: 'home-rules home-rules-ro' },
             el('div', { class: 'home-label' }, '📋 ルール（ホストが決めます）'),
             el('div', { class: 'home-rule-chips' },
-              el('span', { class: 'home-rule-chip' }, '手牌：' + (rr.handMode === 'pick' ? '自分で選ぶ' : 'ランダム')),
               el('span', { class: 'home-rule-chip' }, '自動メモ：' + (rr.autoMemo ? 'あり' : 'なし')))));
         }
       }
@@ -9062,11 +8856,7 @@ TG.UI = TG.UI || {};
     function pump() {
       if (!alive || animating || !queue.length) return;
       var ev = queue.shift();
-      if (ev.type === 'update') {
-        // もう一戦で「手牌を自分で選ぶ」ルールなら、選ぶ画面へ
-        if (typeof session.pickPending === 'function' && session.pickPending()) { alive = false; cleanup(); TG.UI.show('pick', { session: session }); return; }
-        render(); return pump();
-      }
+      if (ev.type === 'update') { render(); return pump(); }
       if (ev.type === 'log') {
         var e = ev.entry, view = session.getView();
         if (e && e.type === 'ask' && TG.UI.showAnswers) {
@@ -9230,226 +9020,6 @@ TG.UI = TG.UI || {};
         scr.removeEventListener('click', nudge);
         if (scr.parentNode) scr.parentNode.removeChild(scr);
       };
-    }
-  });
-})();
-
-</script>
-<script>/* ==== src/ui/47_pick.js ==== */
-/* 手牌を選ぶ画面 'pick' {session, ready}
- * ルール設定「手牌：自分で選ぶ」のとき、対局の前に自分の5枚を選ぶ。
- *  - 並びは自動で小さい順（同じ数なら赤が左）
- *  - ふたりで1台: 選ぶ前に目隠し画面を挟む（相手に見られないように）
- *  - オンライン: 選び終えたら相手を待つ
- */
-var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof window !== 'undefined' ? window : globalThis).TG || {};
-(function () {
-  'use strict';
-  var UI = TG.UI = TG.UI || {};
-  if (typeof document === 'undefined' || typeof UI.register !== 'function') return;
-
-  function h() { return UI.h.apply(null, arguments); }
-  function tap() { try { UI.sound && UI.sound.play && UI.sound.play('tap'); } catch (e) { /* noop */ } }
-  function toast(t) { try { UI.toast(t); } catch (e) { /* noop */ } }
-
-  // パレット: 5列×4段（赤0-4 / 青0-4 / 黄5・赤6-9 / 黄5・青6-9）。黄5は2マスで2枚まで選べる
-  var PALETTE = [
-    [['R', 0], ['R', 1], ['R', 2], ['R', 3], ['R', 4]],
-    [['B', 0], ['B', 1], ['B', 2], ['B', 3], ['B', 4]],
-    [['Y', 5, 0], ['R', 6], ['R', 7], ['R', 8], ['R', 9]],
-    [['Y', 5, 1], ['B', 6], ['B', 7], ['B', 8], ['B', 9]]
-  ];
-  var SIZE = 5;
-
-  function keyOf(c, n, copy) { return c + n + (c === 'Y' ? '#' + (copy || 0) : ''); }
-  function sortTiles(list) {
-    var t = list.map(function (x) { return { n: x.n, c: x.c }; });
-    return TG.Tiles && TG.Tiles.sort ? TG.Tiles.sort(t) : t.sort(function (a, b) { return a.n - b.n || (a.c === 'R' ? -1 : 1); });
-  }
-
-  function goGame(session) {
-    var pp = typeof session.pendingPass === 'function' ? session.pendingPass() : null;
-    if (session.mode === 'hotseat' && pp) {
-      UI.show('pass', { name: pp.name, first: true, onReady: function () { UI.show('game', { session: session }); } });
-    } else {
-      UI.show('game', { session: session });
-    }
-  }
-
-  function leaveGame(session) {
-    var go = function () { try { session.leave(); } catch (e) { /* noop */ } UI.show('home'); };
-    if (UI.modal) {
-      var close = UI.modal({
-        title: 'ゲームをやめる？', body: h('p', { class: 'pick-p' }, 'タイトルにもどります。'),
-        actions: [
-          { label: 'つづける', onClick: function () { close(); } },
-          { label: 'やめる', primary: true, onClick: function () { close(); go(); } }
-        ]
-      });
-    } else go();
-  }
-
-  UI.register('pick', {
-    mount: function (root, params) {
-      params = params || {};
-      var session = params.session;
-      if (!session || typeof session.pickPending !== 'function') { UI.show('home'); return; }
-      var pend = session.pickPending();
-      if (!pend) { goGame(session); return; }
-
-      // ふたりで1台: まず目隠し（選ぶ人だけが見る）
-      if (session.mode === 'hotseat' && !pend.waiting && !params.ready) {
-        UI.show('pass', {
-          name: pend.name,
-          onReady: function () { UI.show('pick', { session: session, ready: true }); }
-        });
-        return;
-      }
-
-      var alive = true;
-      var unsub = session.subscribe(function (ev) {
-        if (!alive || !ev) return;
-        if (ev.type === 'status' && ev.text) toast(ev.text);
-        if (!waitingShown) return; // 自分が選んでいる間の更新は、決定ボタンの後で扱う
-        var p = session.pickPending();
-        if (!p) { alive = false; cleanup(); goGame(session); }
-        else if (waitingShown && !p.waiting) { alive = false; cleanup(); UI.show('pick', { session: session, ready: true }); }
-      });
-      function cleanup() { alive = false; try { unsub(); } catch (e) { /* noop */ } }
-
-      var waitingShown = false;
-      var screen = h('div', { class: 'pick-screen' });
-      root.appendChild(screen);
-
-      if (pend.waiting) { drawWaiting(pend); return cleanup; }
-
-      // ---- 選ぶ
-      var chosen = []; // [{c,n,key}]
-      var busy = false;
-
-      var slots = h('div', { class: 'pick-slots', 'aria-live': 'polite' });
-      var grid = h('div', { class: 'pick-grid', role: 'group', 'aria-label': 'タイルを選ぶ' });
-      var countLabel = h('div', { class: 'pick-count' });
-      var okBtn = h('button', { type: 'button', class: 'btn btn-primary pick-ok', onclick: submit }, 'この5枚で決定！');
-
-      function has(key) { return chosen.some(function (x) { return x.key === key; }); }
-      function toggle(c, n, copy) {
-        tap();
-        var key = keyOf(c, n, copy);
-        if (has(key)) chosen = chosen.filter(function (x) { return x.key !== key; });
-        else if (chosen.length >= SIZE) { toast('5枚えらんだよ。外したいタイルをもう一度タップしてね'); return; }
-        else chosen.push({ c: c, n: n, key: key });
-        draw();
-      }
-      function removeAt(i) {
-        tap();
-        var sorted = sortedChosen();
-        var t = sorted[i]; if (!t) return;
-        chosen = chosen.filter(function (x) { return x.key !== t.key; });
-        draw();
-      }
-      function sortedChosen() {
-        var withKey = chosen.slice();
-        var order = sortTiles(withKey);
-        // sortTiles はキーを落とすので、同じ見た目のものから順に対応づける
-        var pool = withKey.slice();
-        return order.map(function (t) {
-          for (var i = 0; i < pool.length; i++) if (pool[i].c === t.c && pool[i].n === t.n) return pool.splice(i, 1)[0];
-          return t;
-        });
-      }
-      function randomPick() {
-        tap();
-        var all = [];
-        PALETTE.forEach(function (row) { row.forEach(function (x) { all.push({ c: x[0], n: x[1], key: keyOf(x[0], x[1], x[2]) }); }); });
-        for (var i = all.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = all[i]; all[i] = all[j]; all[j] = t; }
-        chosen = all.slice(0, SIZE);
-        draw();
-      }
-      function clearAll() { tap(); chosen = []; draw(); }
-
-      function draw() {
-        slots.textContent = '';
-        var sorted = sortedChosen();
-        for (var i = 0; i < SIZE; i++) {
-          (function (i) {
-            var t = sorted[i];
-            var cell = h('div', { class: 'pick-slot' + (t ? ' is-filled' : '') },
-              t ? UI.tile(t, { size: 'm', onClick: function () { removeAt(i); } }) : h('span', { class: 'pick-slot-empty', 'aria-hidden': 'true' }, '?'),
-              h('span', { class: 'pick-slot-no' }, String(i + 1)));
-            slots.appendChild(cell);
-          })(i);
-        }
-        grid.textContent = '';
-        PALETTE.forEach(function (row) {
-          row.forEach(function (x) {
-            var c = x[0], n = x[1], copy = x[2], key = keyOf(c, n, copy);
-            var on = has(key);
-            var full = !on && chosen.length >= SIZE;
-            var b = h('button', {
-              type: 'button', class: 'pick-cell' + (on ? ' is-on' : '') + (full ? ' is-full' : ''),
-              'aria-pressed': on ? 'true' : 'false',
-              onclick: function () { toggle(c, n, copy); }
-            }, UI.tile({ c: c, n: n }, { size: 's', selected: on }), on ? h('span', { class: 'pick-check', 'aria-hidden': 'true' }, '✓') : null);
-            grid.appendChild(b);
-          });
-        });
-        var left = SIZE - chosen.length;
-        countLabel.textContent = left > 0 ? 'あと ' + left + ' 枚えらんでね' : '5枚そろったよ！';
-        countLabel.classList.toggle('is-done', left === 0);
-        okBtn.disabled = left !== 0 || busy;
-      }
-
-      function submit() {
-        if (chosen.length !== SIZE || busy) return;
-        busy = true; draw();
-        var hand = sortTiles(chosen);
-        Promise.resolve(session.submitPick(pend.idx, hand)).then(function () {
-          tap();
-          if (!alive) return;
-          var p = session.pickPending();
-          if (!p) { cleanup(); goGame(session); }
-          else if (p.waiting) { drawWaiting(p); }
-          else { cleanup(); UI.show('pick', { session: session }); } // ふたりで1台: 次の人（目隠しから）
-        }, function (e) {
-          busy = false; draw();
-          toast((e && e.message) || '決められませんでした');
-        });
-      }
-
-      var who = session.mode === 'hotseat' ? pend.name + 'さんの手牌' : 'あなたの手牌';
-      screen.appendChild(h('div', { class: 'pick-top' },
-        h('button', { type: 'button', class: 'btn btn-ghost pick-back', onclick: function () { tap(); leaveGame(session); } }, '‹ やめる'),
-        h('div', { class: 'pick-title' }, who + 'を選ぶ')));
-      screen.appendChild(h('div', { class: 'pick-body' },
-        h('p', { class: 'pick-lead' }, '好きな5枚を選んでね。並びは自動で小さい順（同じ数なら赤が左）になるよ。'),
-        slots,
-        countLabel,
-        grid,
-        h('div', { class: 'pick-tools' },
-          h('button', { type: 'button', class: 'btn pick-tool', onclick: randomPick }, '🎲 おまかせ'),
-          h('button', { type: 'button', class: 'btn btn-ghost pick-tool', onclick: clearAll }, '全部けす'))));
-      screen.appendChild(h('div', { class: 'pick-foot' }, okBtn,
-        h('div', { class: 'pick-hint' }, session.mode === 'hotseat' ? '決めたら相手にスマホを渡してね（画面はかくれます）' : '相手には見えません')));
-      draw();
-
-      function drawWaiting(p) {
-        waitingShown = true;
-        screen.textContent = '';
-        var names = (p && p.names || []).filter(Boolean).join('、') || '相手';
-        var mine = null;
-        try { var v = session.getView(); mine = v && v.players[session.viewerIdx()] && v.players[session.viewerIdx()].hand; } catch (e) { mine = null; }
-        screen.appendChild(h('div', { class: 'pick-top' },
-          h('button', { type: 'button', class: 'btn btn-ghost pick-back', onclick: function () { tap(); leaveGame(session); } }, '‹ やめる'),
-          h('div', { class: 'pick-title' }, '⏳ 相手を待っています')));
-        screen.appendChild(h('div', { class: 'pick-body pick-wait' },
-          h('div', { class: 'pick-wait-spin', 'aria-hidden': 'true' }),
-          h('p', { class: 'pick-lead' }, names + 'さんが手牌を選んでいます…'),
-          mine && UI.handRow ? h('div', { class: 'pick-wait-mine' }, h('div', { class: 'pick-cap' }, 'あなたの手牌'), UI.handRow(mine, { size: 'm', showPos: true })) : null,
-          h('p', { class: 'pick-hint' }, '選び終わったら自動で始まるよ')));
-      }
-
-      return cleanup;
     }
   });
 })();
@@ -10408,8 +9978,6 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           '宣言は自分の番にだけできます（質問か宣言のどちらか1つ）'
         ])),
         box('📋 ルール設定（はじめる前に選べる）', ul([
-          [b('手牌：ランダム'), '… 20枚から5枚ずつ配る。自分が持っているタイルは相手にない（ヒントになる）'],
-          [b('手牌：自分で選ぶ'), '… 2人とも好きな5枚を選ぶ。それぞれ自分用の20枚から選ぶので、相手と同じタイルのこともある'],
           [b('自動メモ：なし'), '… メモ帳の自動消しと「候補から選ぶ」が使えない。自分の頭で推理！'],
           'オンライン対戦では、部屋を作った人（ホスト）が待合室で決めます'
         ])),
@@ -11014,11 +10582,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     App.session = session;
     armBackGuard();
 
-    var needPick = false;
-    try { needPick = typeof session.pickPending === 'function' && !!session.pickPending(); } catch (e) { needPick = false; }
-    if (needPick) {
-      show('pick', { session: session });
-    } else if (mode === 'hotseat') {
+    if (mode === 'hotseat') {
       var idx = 0, name = '';
       try {
         var pp = typeof session.pendingPass === 'function' ? session.pendingPass() : null;
@@ -11147,19 +10711,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         p2.__tgAck = true;
         p2.onReady = function () { ackPass(s); return ready.apply(this, arguments); };
         params = p2;
-      }
-      // 手牌を選ぶルールで、まだ選んでいない人がいれば 'game' の代わりに 'pick' へ
-      if (name === 'game' && params && params.session && typeof params.session.pickPending === 'function') {
-        var pp0 = null;
-        try { pp0 = params.session.pickPending(); } catch (e) { pp0 = null; }
-        if (pp0) {
-          if (App.session !== params.session) {
-            var old0 = App.session; App.session = params.session;
-            if (old0 && typeof old0.leave === 'function') { try { old0.leave(); } catch (e) {} }
-          }
-          shownGame = null;
-          return orig.call(this, 'pick', { session: params.session });
-        }
       }
       if (name === 'game' && params && params.session) {
         if (shownGame === params.session && currentScreen() === 'game') return; // 二重 mount 防止

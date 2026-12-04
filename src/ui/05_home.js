@@ -226,39 +226,20 @@
   }
 
   // ---------- ルール設定（ゲームを始める前に決める） ----------
-  var HAND_OPTS = [
-    { value: 'random', label: 'ランダム', sub: '配られる5枚' },
-    { value: 'pick', label: '自分で選ぶ', sub: '好きな5枚' }
-  ];
   var MEMO_OPTS = [
     { value: true, label: 'あり', sub: '自動で消す' },
     { value: false, label: 'なし', sub: '自分で考える' }
   ];
   function currentRules() {
-    return { handMode: getS('handMode') === 'pick' ? 'pick' : 'random', autoMemo: getS('autoMemo') !== false };
+    return { autoMemo: getS('autoMemo') !== false };
   }
-  // opts: { hand: true/false（手牌の決め方を出すか）, onChange(rules), rules（初期値） }
+  // opts: { onChange(rules), rules（初期値） }
   function rulesBlock(opts) {
     opts = opts || {};
     var r = opts.rules || currentRules();
-    function changed() { if (opts.onChange) opts.onChange({ handMode: r.handMode, autoMemo: r.autoMemo }); }
-    var handNote = el('div', { class: 'home-note home-rule-note' });
-    function drawHandNote() {
-      handNote.textContent = r.handMode === 'pick'
-        ? '2人とも好きな5枚を選びます（相手と同じタイルを選んでもOK）'
-        : '20枚の中から5枚ずつ配ります';
-    }
-    drawHandNote();
+    function changed() { if (opts.onChange) opts.onChange({ autoMemo: r.autoMemo }); }
     return el('div', { class: 'home-rules' },
       el('div', { class: 'home-label' }, '📋 ルール設定'),
-      opts.hand === false ? null : el('div', { class: 'home-rule-row' },
-        el('div', { class: 'home-rule-name' }, '手牌'),
-        segmented(HAND_OPTS, r.handMode, function (v) {
-          r.handMode = v; drawHandNote();
-          if (!opts.noSave) setS('handMode', v);
-          changed();
-        })),
-      opts.hand === false ? null : handNote,
       el('div', { class: 'home-rule-row' },
         el('div', { class: 'home-rule-name' }, '自動メモ'),
         segmented(MEMO_OPTS, r.autoMemo, function (v) {
@@ -337,10 +318,10 @@
           el('li', null, 'CPUは質問してこないので、自分のペースで考えられます'),
           el('li', null, '質問した回数とかかった時間が記録されます'),
           el('li', null, '少ない質問で当てるほど上手！ベスト記録をめざそう'))),
-      rulesBlock({ hand: false })
+      rulesBlock()
     ]);
     var btn = el('button', { type: 'button', class: 'home-primary', onclick: function () {
-      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal', rules: { handMode: 'random', autoMemo: currentRules().autoMemo } }, btn);
+      startGame({ mode: 'practice', numPlayers: 2, names: [myName() || 'あなた', 'CPU'], cpuLevel: 'normal', rules: currentRules() }, btn);
     } }, '練習をはじめる！');
     add(foot, btn);
   }
@@ -614,26 +595,25 @@
       }
 
       // ルール設定: ホストが決める（ゲストは見るだけ）
-      var rr = info.rules || { handMode: 'random', autoMemo: true };
+      var rr = { autoMemo: !(info.rules && info.rules.autoMemo === false) };
       if (info.isHost && !appliedSaved && TG.Net && TG.Net.setRules) {
         // 前回えらんだルールを、この部屋の初期値にする
         appliedSaved = true;
         var saved = currentRules();
-        if (saved.handMode !== rr.handMode || saved.autoMemo !== rr.autoMemo) netCall(function () { return TG.Net.setRules(saved); });
+        if (saved.autoMemo !== rr.autoMemo) netCall(function () { return TG.Net.setRules(saved); });
       }
-      var rk = (info.isHost ? 'h' : 'g') + rr.handMode + rr.autoMemo;
+      var rk = (info.isHost ? 'h' : 'g') + rr.autoMemo;
       if (rk !== rulesKey) {
         rulesKey = rk;
         rulesWrap.textContent = '';
         if (info.isHost) {
-          add(rulesWrap, rulesBlock({ rules: { handMode: rr.handMode, autoMemo: rr.autoMemo }, onChange: function (r) {
+          add(rulesWrap, rulesBlock({ rules: { autoMemo: rr.autoMemo }, onChange: function (r) {
             netCall(function () { return TG.Net.setRules(r); });
           } }));
         } else {
           add(rulesWrap, el('div', { class: 'home-rules home-rules-ro' },
             el('div', { class: 'home-label' }, '📋 ルール（ホストが決めます）'),
             el('div', { class: 'home-rule-chips' },
-              el('span', { class: 'home-rule-chip' }, '手牌：' + (rr.handMode === 'pick' ? '自分で選ぶ' : 'ランダム')),
               el('span', { class: 'home-rule-chip' }, '自動メモ：' + (rr.autoMemo ? 'あり' : 'なし')))));
         }
       }

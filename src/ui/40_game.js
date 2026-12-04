@@ -480,11 +480,7 @@
     function pump() {
       if (!alive || animating || !queue.length) return;
       var ev = queue.shift();
-      if (ev.type === 'update') {
-        // もう一戦で「手牌を自分で選ぶ」ルールなら、選ぶ画面へ
-        if (typeof session.pickPending === 'function' && session.pickPending()) { alive = false; cleanup(); TG.UI.show('pick', { session: session }); return; }
-        render(); return pump();
-      }
+      if (ev.type === 'update') { render(); return pump(); }
       if (ev.type === 'log') {
         var e = ev.entry, view = session.getView();
         if (e && e.type === 'ask' && TG.UI.showAnswers) {

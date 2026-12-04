@@ -173,8 +173,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
     var me = view.players[observerIdx];
     if (!me || !me.hand) throw new Error('TG.Solver: observer hand is not visible');
     var k = np === 4 ? 4 : 5;
-    // 手を各自で選ぶモードでは、相手は自分用の20枚から選んでいるので、自分の手は手がかりにならない
-    var unknown = unknownTiles(view.rules && view.rules.handMode === 'pick' ? [] : me.hand);
+    var unknown = unknownTiles(me.hand);
     var sp = getSpace(unknown, k);
     var target = parseTarget(view, observerIdx, targetSpec);
     var others = [];

@@ -108,7 +108,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
   function fallbackGuess(view, playerIdx) {
     var size = targetSize(view);
     var me = view.players && view.players[playerIdx];
-    var mine = (view.rules && view.rules.handMode === 'pick') ? [] : ((me && me.hand) || []);
+    var mine = (me && me.hand) || [];
     var used = {};
     mine.forEach(function (t) { var k = t.c + t.n; used[k] = (used[k] || 0) + 1; });
     var all = (TG.Tiles && TG.Tiles.ALL) ? TG.Tiles.ALL.slice() : defaultAll();

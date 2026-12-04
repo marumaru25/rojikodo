@@ -63,39 +63,20 @@ function autoPlay(session) {
 }
 
 // =========================================================== メモリハブ
-atest('ルーム設定: 手牌を自分で選ぶ・自動メモなし（2人）。選ぶまで始まらず、手牌は相手に届かない', async function () {
+atest('ルーム設定: 自動メモなし（2人）。ホストだけが開始前に変えられ、両方の候補が出なくなる', async function () {
   var hub = TG.Transport.createMemoryHub();
   var h = node(hub, { maxSeats: 2 }), a = node(hub, { maxSeats: 2 });
   var r = await h.host('ホスト');
   ok(/^\d{4}$/.test(r.code), '4桁コード');
   await a.join(r.code, 'あい');
-  await h.setRules({ handMode: 'pick', autoMemo: false });
-  await waitFor(function () { return a.lobby && a.lobby.rules && a.lobby.rules.handMode === 'pick'; }, 'rules to guest');
-  eq(a.lobby.rules.autoMemo, false);
-  await rejects(a.setRules({ handMode: 'random' }), /ホストだけ/);
+  await h.setRules({ autoMemo: false });
+  await waitFor(function () { return a.lobby && a.lobby.rules && a.lobby.rules.autoMemo === false; }, 'rules to guest');
+  await rejects(a.setRules({ autoMemo: true }), /ホストだけ/);
   var hs = await h.start();
   await waitFor(function () { return a.session; }, 'onStart');
-  await rejects(h.setRules({ handMode: 'random' }), /ゲーム中/);
-  deepEq(hs.pickPending().idx, 0);
-  deepEq(a.session.pickPending().idx, 1);
-  eq(hs.isMyTurn(), false); eq(a.session.isMyTurn(), false);
-  eq(hs.candidates(), null, '自動メモなし');
-  deepEq(a.session.rules(), { handMode: 'pick', autoMemo: false });
-  var mine = [{ n: 0, c: 'R' }, { n: 1, c: 'B' }, { n: 5, c: 'Y' }, { n: 5, c: 'Y' }, { n: 9, c: 'R' }];
-  var theirs = [{ n: 0, c: 'R' }, { n: 2, c: 'R' }, { n: 3, c: 'B' }, { n: 7, c: 'B' }, { n: 9, c: 'R' }]; // 同じタイル(赤0・赤9)もOK
-  await rejects(a.session.submitPick(1, theirs.slice(0, 4)), /5枚/);
-  await a.session.submitPick(1, theirs);
-  await waitFor(function () { var p = a.session.pickPending(); return p && p.waiting; }, 'guest waiting');
-  await hs.submitPick(0, mine);
-  await waitFor(function () { return !a.session.pickPending() && !hs.pickPending(); }, 'both picked');
-  eq(TG.Tiles.handKey(hs.getView().players[0].hand), 'R0,B1,Y5,Y5,R9');
-  eq(TG.Tiles.handKey(a.session.getView().players[1].hand), 'R0,R2,B3,B7,R9');
-  eq(a.session.getView().players[0].hand, null);
-  a.rec.forEach(function (raw) {
-    var m = JSON.parse(raw);
-    if (m.view && m.view.phase === 'over') return;
-    ok(raw.indexOf('"n":5,"c":"Y"},{"n":5,"c":"Y"}') < 0 || !m.view || m.view.players[0].hand === null, 'ホストの手牌が届いた');
-  });
+  await rejects(h.setRules({ autoMemo: true }), /ゲーム中/);
+  eq(hs.candidates(), null); eq(a.session.candidates(), null);
+  eq(a.session.rules().autoMemo, false);
   autoPlay(hs); autoPlay(a.session);
   await waitFor(function () { return hs.getView().phase === 'over' && a.session.getView().phase === 'over'; }, 'over', 60000);
   eq(hs.errors + a.session.errors, 0);

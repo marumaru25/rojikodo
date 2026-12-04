@@ -123,12 +123,8 @@
     var paused = false;
     var pending = null; // hotseat: 未表示の pass
     var gen = 0; // rematch でタイマーを無効化するための世代
-    // ルール設定（開始前に決める）: handMode 'random'|'pick', autoMemo true|false
-    var rules = {
-      handMode: opts.rules && opts.rules.handMode === 'pick' && numPlayers === 2 ? 'pick' : 'random',
-      autoMemo: !(opts.rules && opts.rules.autoMemo === false)
-    };
-    var picking = null; // 手を選ぶ途中: まだ選んでいない人間の席の配列
+    // ルール設定（開始前に決める）: autoMemo true|false
+    var rules = { autoMemo: !(opts.rules && opts.rules.autoMemo === false) };
     var candCache = { key: null, val: null };
 
     function isHuman(i) { return humans.indexOf(i) >= 0; }
@@ -187,7 +183,7 @@
     // ------------------------------------------------------------ CPU
     function scheduleCPU() {
       clearTimer();
-      if (left || paused || picking || !state || state.phase === 'over') return;
+      if (left || paused || !state || state.phase === 'over') return;
       var t = state.turn;
       if (!state.players[t] || !state.players[t].isCPU || isHuman(t)) return;
       var myGen = gen;
@@ -243,19 +239,8 @@
       clearTimer();
       pending = null;
       var holder = viewer;
-      state = TG.Game.create({ numPlayers: numPlayers, players: players, seed: seed, rules: rules });
+      state = TG.Game.create({ numPlayers: numPlayers, players: players, seed: seed });
       candCache.key = null;
-      if (rules.handMode === 'pick') {
-        // 人間はそれぞれ自分の手を選ぶ（CPU の手は自分用の20枚からランダム）。選び終わるまで対局は始まらない
-        picking = humans.slice();
-        viewer = picking[0];
-        return;
-      }
-      begin(holder, keepViewer);
-    }
-
-    // 手が決まったあと: 最初に画面を見る人と、端末を渡す案内（hotseat）
-    function begin(holder, keepViewer) {
       viewer = humans[0];
       if (policy === 'hotseat') {
         var t = state.turn;
@@ -279,26 +264,6 @@
       scheduleCPU();
     }
 
-    // 手を選び終えた（UI の 'pick' 画面から呼ぶ）
-    function submitPick(idx, hand) {
-      if (left) throw new Error('この対戦は終了しています');
-      if (!picking || picking.indexOf(idx) < 0) throw new Error('いまは手を選べません');
-      var picked = TG.Game.validatePickedHand(hand); // 不正なら throw
-      var next = clone(state);
-      next.players[idx].hand = picked;
-      state = next;
-      picking.splice(picking.indexOf(idx), 1);
-      candCache.key = null;
-      if (picking.length) {
-        viewer = picking[0];
-      } else {
-        picking = null;
-        // hotseat: 最後に選んだ人が端末を持っている。先攻がほかの人なら渡す案内を出す
-        begin(idx, true);
-      }
-      emit({ type: 'update' });
-    }
-
     // ------------------------------------------------------------ public
     var session = {
       mode: opts.mode || 'cpu',
@@ -310,14 +275,13 @@
       getView: function () { return TG.Game.viewFor(state, viewer); },
 
       isMyTurn: function () {
-        return !left && !picking && !!state && state.phase !== 'over' && !pending && state.turn === viewer && isHuman(viewer);
+        return !left && !!state && state.phase !== 'over' && !pending && state.turn === viewer && isHuman(viewer);
       },
 
       act: function (action) {
         return new Promise(function (resolve, reject) {
           try {
             if (left) throw new Error('この対戦は終了しています');
-            if (picking) throw new Error('まだ手を選んでいる途中です');
             if (!action || typeof action !== 'object') throw new Error('アクションが不正です');
             var a = clone(action);
             if (a.by == null) a.by = viewer;
@@ -346,7 +310,7 @@
       },
 
       candidates: function () {
-        if (!rules.autoMemo || picking) return null; // 自動メモOFFのルールなら候補は出さない
+        if (!rules.autoMemo) return null; // 自動メモOFFのルールなら候補は出さない
         if (!state || state.phase === 'over') return null;
         var key = viewer + ':' + state.log.length;
         if (candCache.key === key) return candCache.val;
@@ -386,17 +350,8 @@
       ackPass: ackPass,
       getState: function () { return clone(state); },
       humanIdxs: function () { return humans.slice(); },
-      // ---- ルール設定と手を選ぶ
-      rules: function () { return { handMode: rules.handMode, autoMemo: rules.autoMemo }; },
-      // 手を選ぶ番の人（いなければ null）。UI はこれが null でなければ 'pick' 画面を出す
-      pickPending: function () {
-        return picking && picking.length ? { idx: picking[0], name: state.players[picking[0]].name, isFirst: picking.length === humans.length } : null;
-      },
-      submitPick: function (idx, hand) {
-        return new Promise(function (resolve, reject) {
-          try { submitPick(idx, hand); resolve(); } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); }
-        });
-      }
+      // ---- ルール設定
+      rules: function () { return { autoMemo: rules.autoMemo }; }
     };
 
     start(opts.seed != null ? opts.seed : newSeed());

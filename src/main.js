@@ -82,11 +82,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     App.session = session;
     armBackGuard();
 
-    var needPick = false;
-    try { needPick = typeof session.pickPending === 'function' && !!session.pickPending(); } catch (e) { needPick = false; }
-    if (needPick) {
-      show('pick', { session: session });
-    } else if (mode === 'hotseat') {
+    if (mode === 'hotseat') {
       var idx = 0, name = '';
       try {
         var pp = typeof session.pendingPass === 'function' ? session.pendingPass() : null;
@@ -215,19 +211,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         p2.__tgAck = true;
         p2.onReady = function () { ackPass(s); return ready.apply(this, arguments); };
         params = p2;
-      }
-      // 手牌を選ぶルールで、まだ選んでいない人がいれば 'game' の代わりに 'pick' へ
-      if (name === 'game' && params && params.session && typeof params.session.pickPending === 'function') {
-        var pp0 = null;
-        try { pp0 = params.session.pickPending(); } catch (e) { pp0 = null; }
-        if (pp0) {
-          if (App.session !== params.session) {
-            var old0 = App.session; App.session = params.session;
-            if (old0 && typeof old0.leave === 'function') { try { old0.leave(); } catch (e) {} }
-          }
-          shownGame = null;
-          return orig.call(this, 'pick', { session: params.session });
-        }
       }
       if (name === 'game' && params && params.session) {
         if (shownGame === params.session && currentScreen() === 'game') return; // 二重 mount 防止

@@ -285,8 +285,7 @@
 
       targetCount: function () { return 5; },
       targetLabel: function () { return players[CPU].name + 'の手'; },
-      rules: function () { return { handMode: 'random', autoMemo: autoMemo }; },
-      pickPending: function () { return null; },
+      rules: function () { return { autoMemo: autoMemo }; },
 
       // 新しい session を返す（説明「練習セッションの追加メソッド」）
       rematch: function () {

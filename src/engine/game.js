@@ -65,29 +65,6 @@
   }
 
   // ---------------------------------------------------------------- create
-  var HAND_SIZE_2P = 5;
-  // 自分用の20枚から5枚をランダムに選ぶ（選ぶモードで手を決めなかった人・CPU用）
-  function randomHand(rng) {
-    var pool = TG.Tiles.shuffle(TG.Tiles.ALL.slice(), rng);
-    return TG.Tiles.sort(pool.slice(0, HAND_SIZE_2P));
-  }
-  // 選んだ手が正しいか確かめて、ソートして返す
-  function validatePickedHand(hand) {
-    if (!Array.isArray(hand) || hand.length !== HAND_SIZE_2P) fail('手は5枚えらんでください');
-    var count = {};
-    var out = hand.map(function (t) {
-      if (!t || typeof t.n !== 'number' || t.n < 0 || t.n > 9 || Math.floor(t.n) !== t.n) fail('タイルが正しくありません');
-      var c = t.n === 5 ? 'Y' : t.c;
-      if (t.n === 5 && t.c !== 'Y') fail('5は黄色だけです');
-      if (t.n !== 5 && c !== 'R' && c !== 'B') fail('色は赤か青です');
-      var k = c + t.n;
-      count[k] = (count[k] || 0) + 1;
-      if (count[k] > (c === 'Y' ? 2 : 1)) fail('同じタイルは1枚まで（黄5は2枚まで）です');
-      return { n: t.n, c: c };
-    });
-    return TG.Tiles.sort(out);
-  }
-
   function create(opts) {
     opts = opts || {};
     var numPlayers = opts.numPlayers;
@@ -97,19 +74,6 @@
     var rng = TG.Tiles.makeRng(seed);
 
     var dealt = TG.Tiles.deal(numPlayers, rng);
-    // ルール設定: handMode 'random'（配る）| 'pick'（各自が自分の手を選ぶ。2人戦のみ）, autoMemo（自動メモを使えるか）
-    var rules = {
-      handMode: (opts.rules && opts.rules.handMode === 'pick' && numPlayers === 2) ? 'pick' : 'random',
-      autoMemo: !(opts.rules && opts.rules.autoMemo === false)
-    };
-    if (rules.handMode === 'pick') {
-      // 選ぶモードでは、2人がそれぞれ自分用の20枚から選ぶ（同じタイルを2人が持つこともある）
-      var given = opts.hands || [];
-      dealt = { hands: [], center: null };
-      for (var hi = 0; hi < numPlayers; hi++) {
-        dealt.hands.push(given[hi] ? validatePickedHand(given[hi]) : randomHand(rng));
-      }
-    }
     var deck = TG.Tiles.shuffle(TG.Cards.deckFor(numPlayers).slice(), rng);
     var field = deck.slice(0, FIELD_SIZE);
     deck = deck.slice(FIELD_SIZE);
@@ -131,7 +95,6 @@
 
     return {
       numPlayers: numPlayers,
-      rules: rules,
       players: players,
       center: numPlayers === 2 ? null : clone(dealt.center),
       deck: deck,
@@ -307,9 +270,7 @@
     create: create,
     legalActions: legalActions,
     apply: apply,
-    viewFor: viewFor,
-    validatePickedHand: validatePickedHand,
-    HAND_SIZE_2P: HAND_SIZE_2P
+    viewFor: viewFor
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = TG.Game;

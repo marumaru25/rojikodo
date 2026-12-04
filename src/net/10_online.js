@@ -124,8 +124,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     // ---- host 側
     var seats = [];            // [{name, isCPU, cpuLevel, connected, token, pid, dropTimer, self?, replaced?}]
     var state = null;          // TG.Game state（ホストだけが持つ）
-    // 部屋のルール（ホストが開始前に決める）: handMode 'random'|'pick', autoMemo true|false
-    var roomRules = { handMode: 'random', autoMemo: true };
+    // 部屋のルール（ホストが開始前に決める）: autoMemo true|false
+    var roomRules = { autoMemo: true };
     var gameId = 0;
     var cpuTimer = null;
     var hostSession = null;
@@ -266,40 +266,11 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         }
       } else if (msg.type === 'bye') {
         onSeatLeft(idx);
-      } else if (msg.type === 'pick') {
-        var pr = hostPick(idx, msg.hand);
-        send(pid, { type: 'actResult', reqId: msg.reqId, ok: pr.ok, error: pr.error || null });
       }
-    }
-
-    // 手を選ぶモード: 各自が選んだ手を受け取る。全員そろったら対局開始
-    function hostPick(idx, hand) {
-      if (!state || !state.picking || state.picking.indexOf(idx) < 0) return { ok: false, error: 'いまは手を選べません' };
-      var picked;
-      try { picked = TG.Game.validatePickedHand(hand); } catch (e) { return { ok: false, error: e.message }; }
-      state = clone(state);
-      state.players[idx].hand = picked;
-      state.picking.splice(state.picking.indexOf(idx), 1);
-      if (!state.picking.length) {
-        delete state.picking;
-        statusAll('2人とも手を決めました。スタート！');
-      }
-      afterChange();
-      return { ok: true };
-    }
-    // 手を選んでいる途中で CPU に替わった席は、ランダムの手のまま決定扱い
-    function dropFromPicking(idx) {
-      if (!state || !state.picking) return;
-      var k = state.picking.indexOf(idx);
-      if (k < 0) return;
-      state.picking.splice(k, 1);
-      if (!state.picking.length) delete state.picking;
-      afterChange();
     }
 
     function hostApply(idx, action) {
       if (!state) return { ok: false, error: 'ゲームが始まっていません' };
-      if (state.picking) return { ok: false, error: 'まだ手を選んでいる途中です' };
       if (!action || typeof action !== 'object') return { ok: false, error: 'アクションが不正です' };
       if (action.by !== idx) return { ok: false, error: 'あなたの手番ではありません' };
       if (seats[idx] && seats[idx].isCPU) return { ok: false, error: 'この席はCPUが操作しています' };
@@ -364,7 +335,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       s.isCPU = true; s.replaced = true; s.cpuLevel = DEFAULTS.cpuLevel;
       state.players[idx].isCPU = true; state.players[idx].cpuLevel = s.cpuLevel;
       if (text) statusAll(text);
-      dropFromPicking(idx);
       emitLobby(); broadcastLobby();
       scheduleCPU();
     }
@@ -403,7 +373,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       if (role !== 'host') return Promise.reject(err('ホストだけができる操作です'));
       if (state) return Promise.reject(err('ゲーム中は変更できません'));
       r = r || {};
-      if (r.handMode === 'pick' || r.handMode === 'random') roomRules.handMode = r.handMode;
       if (typeof r.autoMemo === 'boolean') roomRules.autoMemo = r.autoMemo;
       emitLobby(); broadcastLobby();
       return Promise.resolve(clone(roomRules));
@@ -426,14 +395,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         numPlayers: seats.length,
         players: seats.map(function (s) { return { name: s.name, isCPU: s.isCPU, cpuLevel: s.cpuLevel }; }),
         seed: opts.seedFn ? opts.seedFn(gameId) : undefined,
-        rules: clone(roomRules)
       });
-      if (state.rules && state.rules.handMode === 'pick') {
-        // 人間の席はそれぞれ手を選ぶ（CPU の席はランダムの手のまま）
-        var pk = [];
-        seats.forEach(function (st, i) { if (!st.isCPU) pk.push(i); });
-        if (pk.length) state.picking = pk;
-      }
+      state.rules = clone(roomRules); // 自動メモのON/OFFなど（各自の view に載る）
       for (var i = 1; i < seats.length; i++) sendStart(i);
     }
 
@@ -465,12 +428,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
           scheduleCPU();
           return Promise.resolve();
         },
-        leave: function () { leave(); },
-        pick: function (hand) {
-          if (sg !== gen || closed) return Promise.reject(err('部屋は閉じています'));
-          var r = hostPick(0, hand);
-          return r.ok ? Promise.resolve() : Promise.reject(err(r.error));
-        }
+        leave: function () { leave(); }
       });
       emitLobby(); broadcastLobby();
       var sess = hostSession;
@@ -480,7 +438,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }
 
     function scheduleCPU() {
-      if (cpuTimer || closed || !state || state.picking || state.phase === 'over') return;
+      if (cpuTimer || closed || !state || state.phase === 'over') return;
       var t = state.turn;
       if (!seats[t] || !seats[t].isCPU) return;
       cpuTimer = tm.setTimeout(function () {
@@ -633,8 +591,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
                 clientSession._emit({ type: 'status', text: 'ホストに「もう一戦」をお願いしました' });
                 return Promise.resolve();
               },
-              leave: function () { leave(); },
-              pick: function (hand) { return cg === gen ? clientPick(hand) : Promise.reject(err('部屋を出ています')); }
+              leave: function () { leave(); }
             });
             var sess = clientSession;
             startFns.slice().forEach(function (fn) { safeCall(fn, sess); });
@@ -670,18 +627,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       return new Promise(function (resolve, reject) {
         pending[id] = { resolve: resolve, reject: reject };
         if (!tr.send(tr.hostId, { type: 'act', reqId: id, action: a })) {
-          delete pending[id];
-          reject(err('送信できませんでした'));
-        }
-      });
-    }
-
-    function clientPick(hand) {
-      if (closed || !linkUp) return Promise.reject(err('ホストとつながっていません。少し待ってね'));
-      var id = ++reqSeq;
-      return new Promise(function (resolve, reject) {
-        pending[id] = { resolve: resolve, reject: reject };
-        if (!tr.send(tr.hostId, { type: 'pick', reqId: id, hand: clone(hand) })) {
           delete pending[id];
           reject(err('送信できませんでした'));
         }
@@ -802,7 +747,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       viewerIdx: function () { return viewer; },
       getView: function () { return view; },
       isMyTurn: function () {
-        return connected && !!view && !view.picking && view.phase !== 'over' && view.turn === viewer &&
+        return connected && !!view && view.phase !== 'over' && view.turn === viewer &&
           !(view.players[viewer] && view.players[viewer].eliminated);
       },
       act: function (action) {
@@ -815,7 +760,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         return function () { subs = subs.filter(function (f) { return f !== fn; }); };
       },
       candidates: function () {
-        if (!view || view.picking || (view.rules && view.rules.autoMemo === false)) return null; // 自動メモOFFのルール
+        if (!view || (view.rules && view.rules.autoMemo === false)) return null; // 自動メモOFFのルール
         if (!view.players[viewer] || !view.players[viewer].hand || !TG.Solver) return null;
         var key = s.gameId + ':' + view.log.length + ':' + view.phase;
         if (candCache.key === key) return candCache.val;
@@ -829,18 +774,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       isHost: function () { return !!o.isHost; },
       rules: function () {
         var r = (view && view.rules) || {};
-        return { handMode: r.handMode === 'pick' ? 'pick' : 'random', autoMemo: r.autoMemo !== false };
-      },
-      // 手を選ぶ番なら {idx,name}、自分は選び終えて相手待ちなら {waiting:true, names}、選ぶ段階でなければ null
-      pickPending: function () {
-        if (!view || !view.picking || !view.picking.length) return null;
-        if (view.picking.indexOf(viewer) >= 0) return { idx: viewer, name: view.players[viewer].name, isFirst: true };
-        return { waiting: true, names: view.picking.map(function (i) { return view.players[i] && view.players[i].name; }) };
-      },
-      submitPick: function (idx, hand) {
-        if (!connected) return Promise.reject(err('通信が切れています'));
-        if (idx !== viewer) return Promise.reject(err('自分の手だけ選べます'));
-        return o.pick ? o.pick(hand) : Promise.reject(err('手を選べません'));
+        return { autoMemo: r.autoMemo !== false };
       },
       isConnected: function () { return connected; },
       rematch: function () { return o.rematch(); },
