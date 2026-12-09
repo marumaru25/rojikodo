@@ -280,7 +280,59 @@
       for (var id in cellMap) paintCell(id);
     }
 
+    // ---- 宣言のための提案: メモ（×・○・自分の手牌・自動メモ）と矛盾しない並びを、ありえそうな順に
+    function allowed(pos, key, hasO) {
+      if (own[key]) return false;
+      var m = marks[pos + ':' + key] | 0;
+      if (m === 1) return false;
+      if (hasO[pos] && m !== 2) return false;          // ○を付けた位置は ○ のタイルだけ
+      if (auto.on && auto.mat) {
+        var w = (auto.mat[pos - 1] || {})[key] || 0;
+        if (w <= 0) return false;
+      }
+      return true;
+    }
+    function suggest(limit) {
+      refreshOwn();
+      var cands = null;
+      try { cands = getCands(); } catch (e) { cands = null; }
+      auto.on = autoOn() && Array.isArray(cands);
+      auto.mat = auto.on ? matrixOf(cands, N) : null;
+      var hasO = {};
+      Object.keys(marks).forEach(function (id) { if (marks[id] === 2) hasO[id.split(':')[0]] = true; });
+      var out = [];
+      function fits(hand) {
+        for (var i = 0; i < hand.length; i++) if (!allowed(i + 1, hand[i].c + hand[i].n, hasO)) return false;
+        return true;
+      }
+      if (auto.on) {
+        cands.forEach(function (c) { if (c.hand && c.hand.length === N && fits(c.hand)) out.push({ hand: c.hand, weight: c.weight == null ? 1 : c.weight }); });
+      } else if (TG.Tiles && TG.Tiles.ALL) {
+        // 自動メモなし: 自分の手牌を除いた残りから、印と合う並びを全部数える
+        var pool = TG.Tiles.ALL.slice();
+        var ownHand = null; try { ownHand = getOwnHand(); } catch (e) { ownHand = null; }
+        (ownHand || []).forEach(function (t) {
+          for (var i = 0; i < pool.length; i++) if (pool[i].n === t.n && pool[i].c === t.c) { pool.splice(i, 1); return; }
+        });
+        var seen = {}, pick = [];
+        (function rec(start) {
+          if (pick.length === N) {
+            var hand = TG.Tiles.sort(pick.slice());
+            if (!fits(hand)) return;
+            var k = TG.Tiles.handKey(hand);
+            if (seen[k]) seen[k].weight++; else { seen[k] = { hand: hand, weight: 1 }; out.push(seen[k]); }
+            return;
+          }
+          for (var i = start; i < pool.length; i++) { pick.push(pool[i]); rec(i + 1); pick.pop(); }
+        })(0);
+      }
+      out.sort(function (a, b) { return b.weight - a.weight; });
+      var total = out.length, tw = 0;
+      out.forEach(function (c) { tw += c.weight; });
+      return { total: total, totalWeight: tw, auto: auto.on, marked: Object.keys(marks).length > 0, list: out.slice(0, limit || 20) };
+    }
+
     refresh();
-    return { el: root, refresh: refresh };
+    return { el: root, refresh: refresh, suggest: suggest };
   };
 })();

@@ -149,6 +149,10 @@ async function handleModal(A, st, opts) {
       return 'declared';
     }
     if (!st.shotDecl) { await A.check('declare_dialog'); st.shotDecl = true; }
+    // 宣言画面は「メモから提案」タブで開く → 自分で入力するときはタブを切りかえる
+    if (!(await A.vis('.decl-tab:has-text("メモから提案")')) && (await page.locator('.decl-tab').count())) A.bug('宣言ダイアログに「メモから提案」タブが無い');
+    var inTab = await A.vis('.decl-tab:has-text("自分で入力")');
+    if (inTab) { await inTab.click(); await A.wait(150); }
     var want = opts && opts.declareHand ? await opts.declareHand() : null;
     if (want) {
       for (var i = 0; i < want.length; i++) {
@@ -390,12 +394,12 @@ async function scenarioPractice(browser) {
             await A.check('declare_confirm');
             await A.clickText('.decl-btn', '宣言する'); st.declared++; await A.wait(900); continue;
           }
-          var tab = await A.vis('.decl-tab:has-text("候補から選ぶ")');
-          if (!tab) { A.bug('練習モードの宣言ダイアログに「候補から選ぶ」タブが無い'); await handleModal(A, st); continue; }
+          var tab = await A.vis('.decl-tab:has-text("メモから提案")');
+          if (!tab) { A.bug('練習モードの宣言ダイアログに「メモから提案」タブが無い'); await handleModal(A, st); continue; }
           await tab.click(); await A.wait(300);
           await A.check('declare_cands');
           var top = await A.vis('.decl-cand');
-          if (!top) { A.bug('「候補から選ぶ」に候補が1つも無い'); await A.clickText('.decl-btn', 'やめる'); continue; }
+          if (!top) { A.bug('「メモから提案」に候補が1つも無い'); await A.clickText('.decl-btn', 'やめる'); continue; }
           await top.click(); await A.wait(300);
           if (!(await A.vis('.decl-confirm-row'))) A.bug('候補をタップしても確認画面に進まない');
           continue;

@@ -229,13 +229,13 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
     }
 
     function candList() {
-      var total = totalW(cands);
+      var total = candTotalW != null ? candTotalW : totalW(cands);
       var list = cands.slice().sort(function (a, b) {
         return (b.weight == null ? 1 : b.weight) - (a.weight == null ? 1 : a.weight);
       }).slice(0, MAX_CANDS);
       var box = h('div', { class: 'decl-cands' });
       if (!list.length) {
-        box.appendChild(h('p', { class: 'decl-empty-msg' }, '候補が見つかりません。自分で入力してね'));
+        box.appendChild(h('p', { class: 'decl-empty-msg' }, sug ? 'メモの印に合う並びがありません。印を見なおすか、自分で入力してね' : '候補が見つかりません。自分で入力してね'));
         return box;
       }
       list.forEach(function (c, i) {
@@ -250,13 +250,24 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           h('span', { class: 'decl-cand-pct' }, pct(w, total))
         ));
       });
-      if (cands.length > MAX_CANDS) {
-        box.appendChild(h('p', { class: 'decl-more' }, 'ほか ' + (cands.length - MAX_CANDS) + ' 通り（確率の高い順に20件）'));
+      var allN = candCount != null ? candCount : cands.length;
+      if (allN > MAX_CANDS) {
+        box.appendChild(h('p', { class: 'decl-more' }, 'ほか ' + (allN - MAX_CANDS).toLocaleString('ja-JP') + ' 通り（ありえそうな順に20件）' + (sug && allN > 100 ? '。メモに×や○をつけると絞りこめるよ' : '')));
       }
       return box;
     }
 
     var memo = opts.memo && opts.memo.el ? opts.memo : null; // 宣言中に見られるメモ帳（ゲーム画面と同じもの）
+    // メモから提案: ×・○・自分の手牌・自動メモと合う並びを、ありえそうな順に（最初はこのタブを開く）
+    var sug = null, candTotalW = null, candCount = null;
+    if (memo && typeof memo.suggest === 'function') {
+      try { sug = memo.suggest(MAX_CANDS); } catch (e) { sug = null; }
+    }
+    if (sug) {
+      cands = sug.list.slice();
+      candTotalW = sug.totalWeight; candCount = sug.total;
+      if (sug.total > 0) tab = 'cands';
+    }
     function tabs() {
       if (!cands && !memo) return null;
       function tb(id, label) {
@@ -268,7 +279,7 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       }
       return h('div', { class: 'decl-tabs', role: 'tablist' },
         tb('input', '自分で入力'),
-        cands ? tb('cands', ['候補から選ぶ', h('small', { class: 'decl-tab-n' }, String(cands.length))]) : null,
+        cands ? tb('cands', [sug ? 'メモから提案' : '候補から選ぶ', h('small', { class: 'decl-tab-n' }, (candCount != null ? candCount : cands.length).toLocaleString('ja-JP'))]) : null,
         memo ? tb('memo', '📝 メモ') : null);
     }
 
@@ -289,7 +300,9 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           h('button', { class: 'decl-btn', type: 'button', onclick: function () { snd('tap'); close(); } }, 'やめる'),
           h('button', { class: 'decl-btn is-primary', type: 'button', onclick: function () { tab = 'input'; snd('tap'); render(); } }, '入力にもどる')));
       } else if (tab === 'cands' && cands) {
-        body.push(h('p', { class: 'decl-hint' }, 'タップするとその並びで確認画面へ進みます'));
+        body.push(h('p', { class: 'decl-hint' }, sug
+          ? (sug.auto ? '自動メモと自分の印から考えた並びです。' : '自分の印と手牌から考えた並びです。') + 'タップで確認へ'
+          : 'タップするとその並びで確認画面へ進みます'));
         body.push(candList());
         body.push(h('div', { class: 'decl-foot' },
           h('button', { class: 'decl-btn', type: 'button', onclick: function () { snd('tap'); close(); } }, 'やめる')));
