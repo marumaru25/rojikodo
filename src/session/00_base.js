@@ -354,7 +354,25 @@
       rules: function () { return { autoMemo: rules.autoMemo }; }
     };
 
-    start(opts.seed != null ? opts.seed : newSeed());
+    // 再読み込みから戻る: 保存しておいた state から続ける
+    session.snapshot = function () {
+      return { state: clone(state), viewer: viewer };
+    };
+    if (opts.restore && opts.restore.state && opts.restore.state.players &&
+        opts.restore.state.players.length === numPlayers) {
+      state = clone(opts.restore.state);
+      candCache.key = null;
+      viewer = isHuman(opts.restore.viewer) ? opts.restore.viewer : humans[0];
+      if (policy === 'hotseat' && state.phase !== 'over') {
+        // 画面を見ていい人を確かめるため、手番の人へ渡す案内から始める
+        var t0 = isHuman(state.turn) ? state.turn : viewer;
+        viewer = t0;
+        pending = { toIdx: t0, name: state.players[t0].name };
+      }
+      scheduleCPU();
+    } else {
+      start(opts.seed != null ? opts.seed : newSeed());
+    }
     return session;
   }
 

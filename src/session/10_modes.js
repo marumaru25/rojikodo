@@ -82,7 +82,7 @@
       // 名前に「CPU」を入れない（UI が CPU バッジを付けるので「CPU [CPU]」と重複するため）
       players.push({ name: CPU_NAMES[i - 1], isCPU: true, cpuLevel: level });
     }
-    var o = { mode: 'cpu', numPlayers: n, players: players, humanIdxs: [0], viewerPolicy: 'fixed', rules: opts.rules };
+    var o = { mode: 'cpu', numPlayers: n, players: players, humanIdxs: [0], viewerPolicy: 'fixed', rules: opts.rules, restore: opts.restore };
     if (opts.seed != null) o.seed = opts.seed;
     if (typeof opts.cpuDelayMs === 'number') o.cpuDelayMs = opts.cpuDelayMs;
     return TG.Session.createLocal(o);
@@ -103,7 +103,7 @@
     var o = {
       mode: 'hotseat', numPlayers: n, players: players,
       humanIdxs: players.map(function (_, k) { return k; }), viewerPolicy: 'hotseat',
-      rules: opts.rules
+      rules: opts.rules, restore: opts.restore
     };
     if (opts.seed != null) o.seed = opts.seed;
     return TG.Session.createLocal(o);
@@ -321,7 +321,19 @@
     prop('practiceTimeMs', function () { return stats().ms; });
     prop('practiceIsNewBest', function () { return !!newBest; });
 
-    start(opts.seed != null ? opts.seed : newSeed());
+    // 再読み込みから戻る
+    session.snapshot = function () {
+      return { state: JSON.parse(JSON.stringify(state)), elapsed: now() - startedAt, hints: hints };
+    };
+    var rs = opts.restore;
+    if (rs && rs.state && rs.state.players && rs.state.players.length === 2) {
+      state = JSON.parse(JSON.stringify(rs.state));
+      startedAt = now() - Math.max(0, rs.elapsed | 0);
+      hints = rs.hints | 0;
+      endedAt = null; newBest = false; candCache.key = null;
+    } else {
+      start(opts.seed != null ? opts.seed : newSeed());
+    }
     return session;
   }
 

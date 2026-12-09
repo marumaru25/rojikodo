@@ -108,3 +108,8 @@
   .memo-mini { transition: none; }
   .memo-mini:active { transform: none; }
 }
+/* 自分の手牌のタイル: 相手は持っていないので自動で× */
+.memo-mini.is-own { opacity: .3; filter: grayscale(.6); color: #fff; cursor: default; }
+.memo-mini.is-own.is-dead { opacity: .3; }
+.memo-legend-sw.is-own { opacity: .45; filter: grayscale(.6); color: #fff; font-weight: 900; }
+.memo-legend-own { margin-top: 2px; }

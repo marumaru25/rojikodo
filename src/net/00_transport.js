@@ -207,10 +207,12 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       return null;
     }
 
-    function host(code) {
+    // hopts.strict: 同じコードで開き直す（再読み込みしたホストが部屋を取り戻す）。ID がまだ使用中なら少し待って同じコードで再試行
+    function host(code, hopts) {
       var g = guardStart(); if (g) return g;
       t.isHost = true;
       var attempt = 0;
+      var strict = !!(hopts && hopts.strict);
       function tryOpen(c) {
         attempt++;
         return driver.open(PREFIX + c).then(function (id) {
@@ -220,7 +222,10 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
           listenVisibility();
           return { code: c, peerId: id };
         }, function (e) {
-          if (errType(e) === 'unavailable-id' && attempt < o.hostRetries && !closed) {
+          if (strict && errType(e) === 'unavailable-id' && attempt < 20 && !closed) {
+            return new Promise(function (res) { timers.setTimeout(res, 2000); }).then(function () { return tryOpen(c); });
+          }
+          if (!strict && errType(e) === 'unavailable-id' && attempt < o.hostRetries && !closed) {
             return tryOpen(o.randomCode());
           }
           started = false; t.isHost = false;

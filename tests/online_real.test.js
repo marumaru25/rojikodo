@@ -225,6 +225,78 @@ atest('iOS 想定: 40秒バックグラウンド → 画面に戻る(wake)と同
   h.leave(); await hub.flush();
 });
 
+atest('再読み込み: ゲーム中にクライアントがページを読み込み直しても、同じ席・同じ盤面にもどる', async function () {
+  var hub = TG.Transport.createMemoryHub();
+  var snapA = null;
+  var h = node(hub, { timers: hub.timers, maxSeats: 2 });
+  var a = node(hub, { timers: hub.timers, maxSeats: 2, token: 'tok-a', onPersist: function (s) { snapA = s; } });
+  var r = await h.host('ほすと');
+  await a.join(r.code, 'えー');
+  await waitFor(function () { return h.lobby && h.lobby.players.length === 2; }, 'lobby');
+  var hs = await h.start();
+  await waitFor(function () { return a.session; }, 'start');
+  ok(snapA && snapA.role === 'client' && snapA.code === r.code, 'クライアントの保存');
+  // 1手進める
+  autoPlay(hs); autoPlay(a.session);
+  for (var i = 0; i < 6; i++) await hub.advance(50);
+  var logLen = hs.getView().log.length;
+  // ページを閉じた（通信が突然切れる）
+  var aid = a.ref.t.id;
+  hub.setOffline(aid, true); hub.kill(aid);
+  await hub.advance(5000);
+  // 読み込み直し: 新しい TG.Net（同じ token）で保存した部屋にもどる
+  var a2 = node(hub, { timers: hub.timers, maxSeats: 2, token: 'tok-a' });
+  var p = a2.resume(snapA);
+  await hub.advance(50);
+  await p;
+  await waitFor(function () { return a2.session; }, 'resumed start');
+  eq(a2.session.viewerIdx(), 1, '同じ席');
+  ok(a2.session.getView().log.length >= logLen, '同じ盤面');
+  eq(h.lobby.players[1].connected, true);
+  eq(h.lobby.players[1].isCPU, false);
+  h.leave(); await hub.flush();
+});
+
+atest('再読み込み: ホストが読み込み直しても、同じ部屋コードで開き直して続きから（相手は自動で戻る）', async function () {
+  var hub = TG.Transport.createMemoryHub();
+  var snapH = null;
+  var h = node(hub, { timers: hub.timers, maxSeats: 2, token: 'tok-h', onPersist: function (s) { snapH = s; } });
+  var a = node(hub, { timers: hub.timers, maxSeats: 2, token: 'tok-a' });
+  var r = await h.host('ほすと');
+  await a.join(r.code, 'えー');
+  await waitFor(function () { return h.lobby && h.lobby.players.length === 2; }, 'lobby');
+  var hs = await h.start();
+  await waitFor(function () { return a.session; }, 'start');
+  await hs.act(TG.AI.decide(hs.getView(), 0, 'easy')).catch(function () {});
+  await a.session.act(TG.AI.decide(a.session.getView(), 1, 'easy')).catch(function () {});
+  await hub.advance(50);
+  ok(snapH && snapH.role === 'host' && snapH.state, 'ホストの保存（盤面あり）');
+  var hands = snapH.state.players.map(function (p) { return TG.Tiles.handKey(p.hand); });
+  var logLen = snapH.state.log.length;
+  // ホストのページが閉じた
+  var hid = h.ref.t.id;
+  hub.destroyPeer(hid);
+  await hub.advance(2000);
+  var h2 = node(hub, { timers: hub.timers, maxSeats: 2, token: 'tok-h' });
+  var res = await h2.resume(snapH);
+  eq(res.code, r.code, '同じ部屋コード');
+  eq(res.resumed, true);
+  var hs2 = h2.session;
+  ok(hs2, 'ホストの session');
+  deepEq(hs2.getView().players[0].hand && TG.Tiles.handKey(hs2.getView().players[0].hand), hands[0]);
+  eq(hs2.getView().log.length, logLen);
+  // クライアントは自動で再接続して同じ席に戻る
+  for (var i = 0; i < 40 && !(h2.lobby && h2.lobby.players[1] && h2.lobby.players[1].connected); i++) await hub.advance(1000);
+  eq(h2.lobby.players[1].connected, true, 'クライアントが戻ってきた');
+  eq(h2.lobby.players[1].isCPU, false);
+  autoPlay(hs2); autoPlay(a.session);
+  for (var k = 0; k < 400 && hs2.getView().phase !== 'over'; k++) await hub.advance(200);
+  eq(hs2.getView().phase, 'over', '最後まで遊べる');
+  await waitFor(function () { return a.session.getView().phase === 'over'; }, 'a over');
+  eq(TG.Tiles.handKey(a.session.getView().players[1].hand), hands[1], 'クライアントの手牌も同じ');
+  h2.leave(); await hub.flush();
+});
+
 atest('CPU の保険: AI が失敗しても（場が空で宣言しかできない局面でも）手番が止まらず終局する', async function () {
   var hub = TG.Transport.createMemoryHub();
   var h = node(hub);

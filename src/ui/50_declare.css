@@ -290,3 +290,9 @@
 body:has(.res-screen) .core-toast-wrap { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .decl-tab { white-space: nowrap; }
 .decl-tab-n { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: rgba(0,0,0,.22); font-size: 12px; font-weight: 700; }
+/* 宣言中のメモ */
+.decl-memo-box { height: min(58dvh, 520px); min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; }
+.decl-memo-box .memo-pad { flex: 1 1 0; min-height: 0; max-width: none; display: flex; flex-direction: column; }
+.decl-memo-box .memo-grid { flex: 1 1 0; min-height: 0; grid-template-rows: auto repeat(10, minmax(0, 1fr)); --memo-row: clamp(14px, 3.3dvh, 30px); }
+.decl-memo-box .memo-list { max-height: 54px; overflow-y: auto; overscroll-behavior: contain; }
+.decl-memo-box .memo-hint { display: none; }

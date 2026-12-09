@@ -372,3 +372,19 @@
 .game-title-last::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 .game-last-btn::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
 @media (min-height: 721px) { .game-last-btn { min-height: 44px; padding-top: 6px; padding-bottom: 6px; } }
+
+/* ==== ログ: だれの質問か色分け（席1=金、席2=すみれ） ==== */
+.game-log-p0 { --who: #e8b64c; --who-bg: rgba(232,182,76,.13); }
+.game-log-p1 { --who: #a99bff; --who-bg: rgba(169,155,255,.14); }
+.game-log-p2 { --who: #5fd0b0; --who-bg: rgba(95,208,176,.13); }
+.game-log-p3 { --who: #ff8fb1; --who-bg: rgba(255,143,177,.13); }
+.game-log-item.game-log-p0, .game-log-item.game-log-p1, .game-log-item.game-log-p2, .game-log-item.game-log-p3 {
+  background: var(--who-bg); box-shadow: inset 4px 0 0 var(--who); padding-left: 12px;
+}
+.game-log-item .game-log-who { color: var(--who); }
+.game-log-new { box-shadow: inset 4px 0 0 var(--who, #e0443e); }
+.game-log-decl.game-log-ok { background: linear-gradient(90deg, var(--who-bg), rgba(60,170,90,.22)); }
+.game-log-decl.game-log-ng { background: linear-gradient(90deg, var(--who-bg), rgba(224,68,62,.16)); }
+.game-log-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0 2px 6px; font-size: 12px; }
+.game-log-key { display: inline-flex; align-items: center; gap: 5px; color: var(--who); font-weight: 700; }
+.game-log-key i { width: 10px; height: 10px; border-radius: 3px; background: var(--who); display: inline-block; }

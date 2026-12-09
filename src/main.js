@@ -30,9 +30,33 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
   var App = TG.App = TG.App || {};
   App.session = null;
 
+  // ------------------------------------------------------------ 再読み込みから戻る（続きを保存）
+  var RESUME_KEY = 'rojikodo.resume';
+  var RESUME_MAX_AGE = 24 * 60 * 60 * 1000;
+  function lsGet(k) { try { var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } }
+  App.clearResume = function () { lsSet(RESUME_KEY, null); };
+  var persistUnsub = null;
+  function persistLocal(session, startOpts) {
+    if (persistUnsub) { try { persistUnsub(); } catch (e) {} persistUnsub = null; }
+    if (!session || session.mode === 'online' || typeof session.snapshot !== 'function') return;
+    function save() {
+      if (App.session !== session) return;
+      try {
+        var snap = session.snapshot();
+        if (!snap || !snap.state || snap.state.phase === 'over') { lsSet(RESUME_KEY, null); return; }
+        lsSet(RESUME_KEY, { v: 1, kind: 'local', at: Date.now(), opts: startOpts, snap: snap });
+      } catch (e) { /* noop */ }
+    }
+    save();
+    if (typeof session.subscribe === 'function') persistUnsub = session.subscribe(function () { setTimeout(save, 0); });
+  }
+
   function leaveSession() {
     var s = App.session;
     App.session = null;
+    if (persistUnsub) { try { persistUnsub(); } catch (e) {} persistUnsub = null; }
+    lsSet(RESUME_KEY, null);
     if (s && typeof s.leave === 'function') { try { s.leave(); } catch (e) { log('[main] leave エラー', e); } }
     // オンライン: session.leave だけだと TG.Net の部屋が残り、次に部屋を作れない（integration §2-3）
     if (s && s.mode === 'online' && TG.Net && typeof TG.Net.leave === 'function') {
@@ -68,7 +92,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
           names: opts.names,
           cpuLevel: opts.cpuLevel,
           rules: opts.rules,
-          seed: opts.seed
+          seed: opts.seed,
+          restore: opts.restore
         });
       }
       if (!session) throw new Error('ゲームを始められませんでした');
@@ -81,6 +106,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     if (App.session && App.session !== session) leaveSession();
     App.session = session;
     armBackGuard();
+    persistLocal(session, { mode: mode, names: opts.names, name: opts.name, cpuLevel: opts.cpuLevel, rules: opts.rules });
 
     if (mode === 'hotseat') {
       var idx = 0, name = '';
@@ -242,8 +268,54 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       }
     } catch (e) { log('[main] Net.onStart エラー', e); }
     show('home');
+    tryResume();
   }
   App.boot = boot;
+
+  // 再読み込み・アプリの再起動のあと、遊んでいたゲームにもどる
+  function tryResume() {
+    var r = lsGet(RESUME_KEY);
+    if (r && r.kind === 'local' && r.snap && r.opts && Date.now() - (r.at || 0) < RESUME_MAX_AGE) {
+      var ss = App.start(Object.assign({}, r.opts, { restore: r.snap }));
+      if (ss) { toast('前回の続きから再開しました'); return; }
+      lsSet(RESUME_KEY, null);
+    }
+    var o = lsGet('rojikodo.online');
+    if (!o || !o.snap || Date.now() - (o.at || 0) > 10 * 60 * 1000 || !TG.Net || !fn(TG.Net, 'resume')) {
+      if (o) lsSet('rojikodo.online', null);
+      return;
+    }
+    var U = ui();
+    var close = null, cancelled = false;
+    if (fn(U, 'modal')) {
+      close = U.modal({
+        title: '前のゲームにもどっています…',
+        body: (function () { var p = document.createElement('p'); p.textContent = o.snap.role === 'host' ? '部屋 ' + o.snap.code + ' を開き直しています。相手も自動でもどってきます。' : '部屋 ' + o.snap.code + ' に入り直しています。'; return p; })(),
+        closable: false,
+        actions: [{ label: 'やめる', onClick: function () {
+          cancelled = true;
+          try { TG.Net.leave(); } catch (e) {}
+          lsSet('rojikodo.online', null);
+          if (close) close();
+        } }]
+      });
+    }
+    var done = function () { if (close) { try { close(); } catch (e) {} close = null; } };
+    TG.Net.resume(o.snap).then(function () {
+      if (cancelled) return;
+      done();
+      // ゲーム中なら onStart でゲーム画面に移っている。始まる前なら待合室へ
+      setTimeout(function () {
+        if (!App.session || App.session.mode !== 'online') show('lobby');
+      }, 600);
+    }, function (e) {
+      if (cancelled) return;
+      done();
+      lsSet('rojikodo.online', null);
+      toast('前の部屋にもどれませんでした' + (e && e.message ? '（' + e.message + '）' : ''));
+    });
+  }
+  App.tryResume = tryResume;
 
   if (hasDoc) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

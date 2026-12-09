@@ -66,6 +66,9 @@
     var N = Math.max(1, opts.targetCount | 0 || 5);
     var storageKey = opts.storageKey || null;
     var getCands = typeof opts.getCands === 'function' ? opts.getCands : function () { return null; };
+    // 自分の手牌（相手は持っていないので、どの位置にも入らない → 自動で×）
+    var getOwnHand = typeof opts.getOwnHand === 'function' ? opts.getOwnHand : function () { return null; };
+    var own = {}; // 'R7' -> true（黄5は自分が2枚とも持っているときだけ）
     var marks = loadMarks(storageKey);   // { '2:R7': 1|2 }  pos は 1 始まり
 
     var root = el('div', 'memo-pad');
@@ -124,6 +127,10 @@
     var lgSure = legendItem('memo-R is-sure', '', '確定');
     legend.appendChild(lgAlive); legend.appendChild(lgDead); legend.appendChild(lgSure);
     root.appendChild(legend);
+    var ownLegend = el('div', 'memo-legend memo-legend-own');
+    ownLegend.setAttribute('aria-hidden', 'true');
+    ownLegend.appendChild(legendItem('memo-R is-own', '×', '自分の手牌（相手は持っていない）'));
+    root.appendChild(ownLegend);
 
     // タップの説明（×・○ の見本つき）
     var hint = el('div', 'memo-hint');
@@ -148,6 +155,10 @@
       if (!t || t === grid) return;
       ev.preventDefault();
       var id = t.getAttribute('data-id');
+      if (own[id.split(':')[1]]) {
+        if (TG.UI.toast) TG.UI.toast('自分の手牌にあるタイルなので、相手は持っていません');
+        return;
+      }
       var v = ((marks[id] | 0) + 1) % 3;
       if (v) marks[id] = v; else delete marks[id];
       saveMarks(storageKey, marks);
@@ -183,8 +194,10 @@
     function paintCell(id) {
       var b = cellMap[id];
       if (!b) return;
-      var m = marks[id] | 0;
-      b.textContent = MARKS[m];
+      var isOwn = !!own[id.split(':')[1]];
+      var m = isOwn ? 0 : (marks[id] | 0);
+      b.textContent = isOwn ? '×' : MARKS[m];
+      b.classList.toggle('is-own', isOwn);
       b.classList.toggle('is-x', m === 1);
       b.classList.toggle('is-o', m === 2);
       var dead = false, sure = false;
@@ -200,6 +213,7 @@
       var base = b.getAttribute('data-label');
       if (!base) { base = b.getAttribute('aria-label') || ''; b.setAttribute('data-label', base); }
       var extra = [];
+      if (isOwn) extra.push('自分の手牌なので×');
       if (m === 1) extra.push('×ちがう');
       if (m === 2) extra.push('○これかも');
       if (dead) extra.push('自動: ありえない');
@@ -211,7 +225,22 @@
       return el('span', 'memo-chip memo-chip-' + t.c, t.n + '');
     }
 
+    function refreshOwn() {
+      own = {};
+      var hand = null;
+      try { hand = getOwnHand(); } catch (e) { hand = null; }
+      var y5 = 0;
+      (hand || []).forEach(function (t) {
+        if (!t) return;
+        if (t.n === 5) y5++;
+        else own[t.c + t.n] = true;
+      });
+      if (y5 >= 2) own.Y5 = true;
+      ownLegend.hidden = !Object.keys(own).length;
+    }
+
     function refresh() {
+      refreshOwn();
       var cands = null;
       try { cands = getCands(); } catch (e) { cands = null; }
       auto.on = autoOn() && Array.isArray(cands);

@@ -256,8 +256,9 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       return box;
     }
 
+    var memo = opts.memo && opts.memo.el ? opts.memo : null; // 宣言中に見られるメモ帳（ゲーム画面と同じもの）
     function tabs() {
-      if (!cands) return null;
+      if (!cands && !memo) return null;
       function tb(id, label) {
         return h('button', {
           class: 'decl-tab' + (tab === id ? ' is-on' : ''), type: 'button',
@@ -267,13 +268,27 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       }
       return h('div', { class: 'decl-tabs', role: 'tablist' },
         tb('input', '自分で入力'),
-        tb('cands', ['候補から選ぶ', h('small', { class: 'decl-tab-n' }, String(cands.length))]));
+        cands ? tb('cands', ['候補から選ぶ', h('small', { class: 'decl-tab-n' }, String(cands.length))]) : null,
+        memo ? tb('memo', '📝 メモ') : null);
+    }
+
+    function memoView() {
+      try { memo.refresh(); } catch (e) { /* noop */ }
+      var box = h('div', { class: 'decl-memo-box' });
+      box.appendChild(memo.el);
+      return box;
     }
 
     // ------------------------------------------------------------ 画面
     function editView() {
       var body = [tabs()];
-      if (tab === 'cands' && cands) {
+      if (tab === 'memo' && memo) {
+        body.push(h('p', { class: 'decl-hint' }, 'メモを見ながら考えよう。印もつけられます'));
+        body.push(memoView());
+        body.push(h('div', { class: 'decl-foot' },
+          h('button', { class: 'decl-btn', type: 'button', onclick: function () { snd('tap'); close(); } }, 'やめる'),
+          h('button', { class: 'decl-btn is-primary', type: 'button', onclick: function () { tab = 'input'; snd('tap'); render(); } }, '入力にもどる')));
+      } else if (tab === 'cands' && cands) {
         body.push(h('p', { class: 'decl-hint' }, 'タップするとその並びで確認画面へ進みます'));
         body.push(candList());
         body.push(h('div', { class: 'decl-foot' },
@@ -335,7 +350,10 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
       closable: false,
       body: root,
       actions: [],
-      onClose: function () { closed = true; }
+      onClose: function () {
+        closed = true;
+        if (typeof opts.onClose === 'function') { try { opts.onClose(); } catch (e) { /* noop */ } }
+      }
     });
     return close;
   }

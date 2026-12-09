@@ -295,6 +295,9 @@
               if (TG.UI.autoMemoOn ? !TG.UI.autoMemoOn(session) : !setting('autoMemo', true)) return null;
               try { return session.candidates(); } catch (e) { return null; }
             },
+            getOwnHand: function () {
+              try { var v = session.getView(); var p = v.players[session.viewerIdx()]; return p && p.hand; } catch (e) { return null; }
+            },
             storageKey: k
           });
         } else memo = { el: h('div', { class: 'game-empty' }, 'メモ帳は準備中です'), refresh: function () {} };
@@ -306,11 +309,21 @@
     }
 
     // ---- ログ（新しい順）
+    // ログ用の名前: 自分には（あなた）を付ける（名前が「あなた」ならそのまま）
+    function youName(view, pi) {
+      var n = nameOf(view, pi);
+      return pi === me && !hot && n !== 'あなた' ? n + '（あなた）' : n;
+    }
     function logPanel(view) {
       var items = [];
       for (var i = view.log.length - 1; i >= 0; i--) items.push(logItem(view, view.log[i], i));
+      // だれの質問か色で見分ける（席ごとの色）
+      var legend = h('div', { class: 'game-log-legend' }, view.players.map(function (p, pi) {
+        return h('span', { class: 'game-log-key game-log-p' + (pi % 4) }, h('i', { 'aria-hidden': 'true' }), youName(view, pi));
+      }));
       return h('section', { class: 'game-panel game-panel-log', id: 'game-pnl-log', role: 'tabpanel', 'aria-label': 'ログ' },
         h('div', { class: 'game-panel-title' }, 'ログ', h('small', null, '新しい順')),
+        legend,
         h('div', { class: 'game-scroll game-log' },
           items.length ? items : h('div', { class: 'game-empty' }, 'ここに質問と答えがたまっていきます')));
     }
@@ -321,20 +334,21 @@
     }
     function logItem(view, e, idx) {
       var isNew = idx > lastMineIdx(view) && e.by !== me;
+      var who = youName(view, e.by);
       var head = h('div', { class: 'game-log-head' },
         h('span', { class: 'game-log-no' }, '#' + (idx + 1)),
-        h('b', null, nameOf(view, e.by)),
+        h('b', { class: 'game-log-who' }, who + (e.type === 'ask' ? 'の質問' : 'の宣言')),
         isNew ? h('span', { class: 'game-badge game-badge-new' }, 'NEW') : null);
       if (e.type === 'ask') {
         var ans = Object.keys(e.answers || {}).map(Number).sort(function (a, b) { return a - b; }).map(function (pi) {
           return h('li', { class: pi === me ? 'game-log-me' : '' },
             h('span', null, nameOf(view, pi)), h('b', null, answerText(e.cardId, e.param, e.answers[pi])));
         });
-        return h('div', { class: 'game-log-item' + (isNew ? ' game-log-new' : '') }, head,
+        return h('div', { class: 'game-log-item game-log-p' + (e.by % 4) + (isNew ? ' game-log-new' : '') }, head,
           h('div', { class: 'game-log-q' }, 'Q. ' + cardText(e.cardId, e.param)),
           h('ul', { class: 'game-log-ans' }, ans));
       }
-      return h('div', { class: 'game-log-item game-log-decl ' + (e.correct ? 'game-log-ok' : 'game-log-ng') + (isNew ? ' game-log-new' : '') }, head,
+      return h('div', { class: 'game-log-item game-log-decl game-log-p' + (e.by % 4) + ' ' + (e.correct ? 'game-log-ok' : 'game-log-ng') + (isNew ? ' game-log-new' : '') }, head,
         h('div', { class: 'game-log-q' }, '宣言' + (e.guessKey ? '：' + keyLabel(e.guessKey) : '') + ' → ' + (e.correct ? '正解！' : 'はずれ')));
     }
 
@@ -420,12 +434,15 @@
       if (!session.isMyTurn() || busy || animating) return;
       sound('tap');
       var go = function () {
+        try { memoPanel(); } catch (e) { /* メモ帳を用意しておく（宣言中に見られるように） */ }
         var v = session.getView();
         var myHand = v.players[session.viewerIdx()] && v.players[session.viewerIdx()].hand;
         var opts = {
           count: session.targetCount(),
           exclude: myHand ? myHand.slice() : [],   // 自分の手牌は「ありえない」
           note: v.numPlayers > 2 ? '宣言は1回だけ。外れたら脱落です' : null,
+          memo: memo && memo.el ? memo : null,       // 宣言中もメモを見られる
+          onClose: function () { render(); },         // メモをゲーム画面にもどす
           onSubmit: function (hand) {
             busy = true; render();
             Promise.resolve().then(function () {

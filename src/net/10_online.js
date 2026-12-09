@@ -139,7 +139,24 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     var lastLobby = null;
     var linkUp = false;
 
+    // 再読み込みから戻れるよう、いまの部屋の情報を保存（opts.onPersist に渡す）
+    function persist() {
+      if (typeof opts.onPersist !== 'function') return;
+      var snap = null;
+      if (!closed && role === 'host' && code) {
+        snap = {
+          role: 'host', code: code, gameId: gameId, rules: clone(roomRules),
+          seats: seats.map(function (st) { return { name: st.name, isCPU: !!st.isCPU, cpuLevel: st.cpuLevel || null, token: st.token || null, self: !!st.self, replaced: !!st.replaced }; }),
+          state: state ? clone(state) : null
+        };
+      } else if (!closed && role === 'client' && code) {
+        snap = { role: 'client', code: code, name: myName };
+      }
+      safeCall(opts.onPersist, snap);
+    }
+
     function emitLobby(lb) {
+      persist();
       lb = lb || lobbyInfo();
       lobbyFns.slice().forEach(function (fn) { safeCall(fn, clone(lb)); });
     }
@@ -159,23 +176,43 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       return function () { if (g !== gen || closed) return; return fn.apply(null, arguments); };
     }
 
-    function host(name) {
+    function host(name, restore) {
       if (role && !closed) return Promise.reject(err('すでに部屋に入っています'));
       resetAll();
       var g = ++gen;
       role = 'host';
       closed = false;
       seats = [{ name: cleanName(name), isCPU: false, cpuLevel: null, connected: true, token: token, pid: null, self: true }];
+      if (restore) {
+        // 再読み込み前の部屋を復元（ほかの人は「再接続待ち」から）
+        seats = restore.seats.map(function (st) {
+          return { name: cleanName(st.name), isCPU: !!st.isCPU, cpuLevel: st.cpuLevel || null, connected: !!(st.self || st.isCPU),
+            token: st.self ? token : (st.token || null), pid: null, self: !!st.self, replaced: !!st.replaced };
+        });
+        if (restore.rules && typeof restore.rules.autoMemo === 'boolean') roomRules.autoMemo = restore.rules.autoMemo;
+        gameId = restore.gameId | 0;
+      }
       return openTransport(opts).then(function (t) {
         if (g !== gen) { try { t.close(); } catch (e) { /* */ } throw err('キャンセルしました'); }
         tr = t;
         unsubs.push(tr.onMessage(bound(g, onHostMessage)));
         unsubs.push(tr.onPeerClose(bound(g, onHostPeerClose)));
         unsubs.push(tr.onStatus(bound(g, onHostStatus)));
-        return tr.host(opts.code);
+        return restore ? tr.host(restore.code, { strict: true }) : tr.host(opts.code);
       }).then(function (r) {
         if (g !== gen) throw err('キャンセルしました');
         code = r.code;
+        if (restore && restore.state) {
+          state = clone(restore.state);
+          for (var i = 1; i < seats.length; i++) if (!seats[i].isCPU) onSeatDisconnected(i);
+          makeHostSession();
+          var sess = hostSession;
+          emitLobby(); broadcastLobby();
+          startFns.slice().forEach(function (fn) { safeCall(fn, sess); });
+          scheduleCPU();
+          return { code: code, resumed: true };
+        }
+        if (restore) seats = seats.filter(function (st) { return st.self || st.isCPU; }); // 開始前ならつながっていた人は入り直し
         emitLobby();
         return { code: code };
       }).then(null, function (e) {
@@ -286,6 +323,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }
 
     function afterChange() {
+      persist();
       broadcastState();
       if (hostSession) hostSession._setView(TG.Game.viewFor(state, 0));
       scheduleCPU();
@@ -398,6 +436,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       });
       state.rules = clone(roomRules); // 自動メモのON/OFFなど（各自の view に載る）
       for (var i = 1; i < seats.length; i++) sendStart(i);
+      persist();
     }
 
     function start() {
@@ -406,6 +445,15 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       if (state) return Promise.reject(err('もう始まっています'));
       if (seats.length < 2) return Promise.reject(err('2人以上そろうと開始できます（CPUを追加してもOK）'));
       newGame();
+      makeHostSession();
+      emitLobby(); broadcastLobby();
+      var sess = hostSession;
+      startFns.slice().forEach(function (fn) { safeCall(fn, sess); });
+      scheduleCPU();
+      return Promise.resolve(sess);
+    }
+
+    function makeHostSession() {
       var sg = gen;
       hostSession = makeSession({
         viewerIdx: 0, view: TG.Game.viewFor(state, 0), gameId: gameId, isHost: true,
@@ -430,11 +478,6 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         },
         leave: function () { leave(); }
       });
-      emitLobby(); broadcastLobby();
-      var sess = hostSession;
-      startFns.slice().forEach(function (fn) { safeCall(fn, sess); });
-      scheduleCPU();
-      return Promise.resolve(sess);
     }
 
     function scheduleCPU() {
@@ -556,6 +599,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
     function hostGone(reason) {
       linkUp = false;
+      if (typeof opts.onPersist === 'function') safeCall(opts.onPersist, null);
       rejectPending(reason);
       if (clientSession) { clientSession._setConnected(false); clientSession._emit({ type: 'status', text: reason }); }
       emitLobby({ players: [], isHost: false, code: code, started: !!clientSession, closed: true, reason: reason });
@@ -670,6 +714,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     function leave() {
       if (!role || closed) { closed = true; gen++; role = null; return; }
       closed = true;
+      if (typeof opts.onPersist === 'function') safeCall(opts.onPersist, null);
       gen++;
       if (cpuTimer) { tm.clearTimeout(cpuTimer); cpuTimer = null; }
       if (role === 'host') {
@@ -695,6 +740,30 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       mySeat = -1; clientSession = null; lastLobby = null; linkUp = false;
     }
 
+    // 再読み込みから戻る: 保存しておいた部屋にもう一度入る（ホストは同じコードで部屋を開き直す）
+    function resume(snap) {
+      if (!snap || !/^\d{4}$/.test(String(snap.code || ''))) return Promise.reject(err('戻れる部屋がありません'));
+      if (snap.role === 'host' && Array.isArray(snap.seats) && snap.seats.length) {
+        var self = snap.seats.filter(function (st) { return st.self; })[0];
+        return host(self ? self.name : 'ホスト', snap);
+      }
+      if (snap.role === 'client') {
+        var deadline = (tm.now ? tm.now() : Date.now()) + 45000;
+        var tryJoin = function () {
+          return join(snap.code, snap.name).then(null, function (e) {
+            var now = tm.now ? tm.now() : Date.now();
+            // ホストも再読み込み中なら部屋が見つからないことがある → 少し待って入り直す
+            if (now < deadline && /見つかりません|つながりませんでした/.test(String(e && e.message))) {
+              return new Promise(function (res) { tm.setTimeout(res, 3000); }).then(tryJoin);
+            }
+            throw e;
+          });
+        };
+        return tryJoin();
+      }
+      return Promise.reject(err('戻れる部屋がありません'));
+    }
+
     function onLobby(fn) {
       if (typeof fn !== 'function') return function () {};
       lobbyFns.push(fn);
@@ -708,7 +777,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }
 
     return {
-      host: host, join: join, onLobby: onLobby, addCPU: addCPU, removeSeat: removeSeat, setRules: setRules,
+      host: host, join: join, resume: resume, onLobby: onLobby, addCPU: addCPU, removeSeat: removeSeat, setRules: setRules,
       start: start, onStart: onStart, leave: leave,
       inRoom: function () { return !!role && !closed; },
       // テスト・デバッグ用
@@ -815,7 +884,14 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         var ss = (typeof window !== 'undefined') && window.sessionStorage;
         if (ss) { tok = ss.getItem('tagiron.netToken'); if (!tok) { tok = randToken(); ss.setItem('tagiron.netToken', tok); } }
       } catch (e) { tok = null; }
-      def = create({ token: tok || undefined });
+      def = create({ token: tok || undefined, onPersist: function (snap) {
+        try {
+          var ls = (typeof window !== 'undefined') && window.localStorage;
+          if (!ls) return;
+          if (snap) ls.setItem('rojikodo.online', JSON.stringify({ at: Date.now(), snap: snap }));
+          else ls.removeItem('rojikodo.online');
+        } catch (e) { /* 保存できなくても遊べる */ }
+      } });
       def.onLobby(function (lb) { gLobby.slice().forEach(function (fn) { safeCall(fn, lb); }); });
       def.onStart(function (ss) { gStart.slice().forEach(function (fn) { safeCall(fn, ss); }); });
     }
@@ -841,6 +917,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     addCPU: function (level) { return safe(function () { return D().addCPU(level); }); },
     removeSeat: function (idx) { return safe(function () { return D().removeSeat(idx); }); },
     setRules: function (r) { return safe(function () { return D().setRules(r); }); },
+    resume: function (snap) { return safe(function () { return D().resume(snap); }); },
     start: function () { return safe(function () { return D().start(); }); },
     onStart: function (fn) { return addTo(gStart, fn); },
     leave: function () {
