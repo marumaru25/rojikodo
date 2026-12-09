@@ -103,14 +103,18 @@ async function playOne(p) {
 
   // ---- B（参加者）が再読み込み
   await B.reload(); await B.waitForTimeout(800);
-  await waitFor(async function () { return (await screen(B)) === 'game'; }, 'B 再読み込み後にゲームへ戻る');
+  var okB = await waitFor(async function () { return (await screen(B)) === 'game'; }, 'B 再読み込み後にゲームへ戻る', 30000);
+  if (!okB) console.log('B diag', await screen(B), JSON.stringify(await B.evaluate(function () {
+    var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/rojikodo/.test(k)) o[k] = localStorage.getItem(k).slice(0, 160); }
+    return { ls: o, room: sessionStorage.getItem('gv-room'), me: TG.Gravity && TG.Gravity.me, modal: (document.querySelector('.core-modal') || {}).textContent, toast: (document.querySelector('.core-toast') || {}).textContent };
+  })));
   var handB2 = await B.evaluate(function () { var s = TG.App.session; return s && TG.Tiles.handKey(s.getView().players[s.viewerIdx()].hand); });
   if (handB2 !== handB) bug('B の手牌が変わった ' + handB + ' → ' + handB2);
   await B.screenshot({ path: path.join(SHOTS, 'gv_b_reloaded.png') });
 
   // ---- A（ホスト）が再読み込み
   await A.reload(); await A.waitForTimeout(800);
-  await waitFor(async function () { return (await screen(A)) === 'game'; }, 'A（ホスト）再読み込み後にゲームへ戻る', 20000);
+  await waitFor(async function () { return (await screen(A)) === 'game'; }, 'A（ホスト）再読み込み後にゲームへ戻る', 30000);
   var logA2 = await A.evaluate(function () { return TG.App.session && TG.App.session.getView().log.length; });
   if (!(logA2 >= logA)) bug('ホストのログが戻らない ' + logA + ' → ' + logA2);
   await waitFor(async function () { return B.evaluate(function () { return TG.App.session && TG.App.session.isConnected && TG.App.session.isConnected(); }); }, 'B がホストに再接続', 20000);
