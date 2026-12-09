@@ -1089,6 +1089,23 @@ body::after {
 }
 .home-lobby .home-rule-row .home-seg-btn { justify-content: center; }
 
+/* ==== GRAVITY 版: 公開ルーム一覧 ==== */
+.home-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-rooms-ref { min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 700; font-size: 14px; }
+.home-rooms { display: flex; flex-direction: column; gap: 6px; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.home-rooms-empty { padding: 14px 10px; text-align: center; font-size: 14px; opacity: .75; line-height: 1.5; border-radius: 12px; border: 2px dashed rgba(255,255,255,.15); }
+.home-room { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--h-panel, rgba(255,255,255,.06)); }
+.home-room-info { flex: 1; min-width: 0; }
+.home-room-name { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-room-meta { font-size: 12px; opacity: .75; }
+.home-room-join { flex: none; min-height: 44px; min-width: 76px; padding: 0 16px; border-radius: 999px; background: var(--accent, #e2b35a); color: #2a1e05; font-weight: 900; font-size: 16px; }
+.home-room-join:disabled { background: rgba(255,255,255,.12); color: rgba(255,255,255,.6); }
+.home-gv-host { gap: 8px; }
+.home-gv-host .home-seg-sub { font-size: 11px; }
+.home-gv-id summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; opacity: .85; cursor: pointer; }
+.home-gv-id .home-code-row { margin-top: 4px; }
+.home-code-long { font-size: 22px; font-weight: 900; letter-spacing: .04em; padding: 6px 14px; border-radius: 10px; background: #fff8e8; color: #1b2340; word-break: break-all; }
+
 </style>
 <style>/* ==== src/ui/10_tile.css ==== */
 /* U3 タイル
@@ -5595,6 +5612,308 @@ var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='
 })();
 
 </script>
+<script>/* ==== src/net/05_gravity.js ==== */
+var TG = (typeof window!=='undefined'?window:globalThis).TG = (typeof window!=='undefined'?window:globalThis).TG || {};
+/*
+ * TG.GravityTransport — GRAVITY の AgentSDK（ルーム通信）を、TG.Transport と同じ形で使えるようにする。
+ *   GRAVITY のアプリの中でだけ動く（window.AgentSDK がある時）。TG.Net はこれを makeTransport で使う。
+ *
+ * ■ AgentSDK でできること（このファイルで使うもの）
+ *   room.create({max_players, room_permission: 0=公開 1=非公開}) / room.join({room_id}) / room.exit()
+ *   room.sendMessage({message})  … 部屋の全員に届く（宛先は選べない）→ フレームに宛先 to を入れて受け手が選ぶ
+ *   room.receiveMessage(fn)      … aitools_game_joinroom / exitroom / sendmsg
+ *   room.getPublicRoomList() / room.getRoomId() / user.getMyUserInfo()
+ *
+ * ■ インスタンス（TG.Transport と同じ）
+ *   host(code?, {strict}) / join(code) / send / broadcast / onMessage / onPeerOpen / onPeerClose / onStatus / close / wake
+ *   id = 自分の GRAVITY user_id、hostId = ホストの user_id、code = room_id
+ *   host(code, {strict:true}) は「その部屋に入り直してホストを続ける」（再読み込みしたホスト用）
+ *
+ * ■ フレーム: {p:'rjk', to: uid|'*'|'*host', t:'m'|'ping'|'hi'|'hiok'|'bye', d: msg}
+ *   自分あて（to が自分 / '*' / ホストなら '*host'）以外は無視。送り主は SDK の user_id を使う（なりすまし対策）。
+ *
+ * ■ TG.Gravity（UI用）
+ *   available() / init() -> Promise<{uid, name}> / me / listRooms() -> Promise<[{id, count, max}]> / currentRoomId()
+ */
+(function () {
+  'use strict';
+  var G = (typeof window !== 'undefined') ? window : globalThis;
+  var PROTO = 'rjk';
+  function sdk() { var s = G.AgentSDK; return (s && s.room && s.user) ? s : null; }
+  function ok(res) { return res && (res.errno === 0 || res.errno === '0'); }
+  function err(msg) { return new Error(msg); }
+  function safe(fn, a, b) { try { fn(a, b); } catch (e) { if (G.console) console.error('[gravity]', e); } }
+
+  // ---- 受信は1か所で受けて、いま使っている transport に配る
+  var active = null, hooked = false;
+  function hook() {
+    if (hooked || !sdk()) return;
+    hooked = true;
+    try {
+      sdk().room.receiveMessage(function (payload) {
+        try { if (active) active._onSdk(payload); } catch (e) { if (G.console) console.error('[gravity] recv', e); }
+      });
+    } catch (e) { hooked = false; }
+  }
+
+  var Gravity = TG.Gravity = TG.Gravity || {};
+  Gravity.me = Gravity.me || { uid: null, name: '' };
+  Gravity.available = function () { return !!sdk(); };
+  Gravity.init = function () {
+    if (Gravity._initP) return Gravity._initP;
+    Gravity._initP = new Promise(function (resolve) {
+      if (!sdk()) { resolve(null); return; }
+      Promise.resolve().then(function () { return sdk().user.getMyUserInfo(); }).then(function (r) {
+        if (ok(r) && r.data && r.data.user_id != null) {
+          Gravity.me.uid = String(r.data.user_id).slice(0, 64);
+          Gravity.me.name = String(r.data.name || r.data.user_name || '').slice(0, 20);
+        }
+        hook();
+        resolve(Gravity.me.uid ? Gravity.me : null);
+      }, function () { resolve(null); });
+    });
+    return Gravity._initP;
+  };
+  Gravity.listRooms = function () {
+    if (!sdk()) return Promise.resolve([]);
+    return Promise.resolve().then(function () { return sdk().room.getPublicRoomList(); }).then(function (res) {
+      if (!ok(res)) throw err('一覧を読み込めませんでした');
+      var raw = Array.isArray(res.data && res.data.list) ? res.data.list : [];
+      var out = [];
+      raw.slice(0, 50).forEach(function (r) {
+        if (!r || typeof r !== 'object' || r.room_id == null) return;
+        var id = String(r.room_id).slice(0, 40);
+        if (!/^[\w-]{1,40}$/.test(id)) return;
+        var count = Math.max(0, Math.min(99, parseInt(r.gamer_num, 10) || 0));
+        var max = Math.max(1, Math.min(99, parseInt(r.max_players, 10) || 2));
+        if (count <= 0) return; // だれもいない部屋は出さない
+        out.push({ id: id, count: count, max: max, full: count >= max });
+      });
+      return out;
+    });
+  };
+  Gravity.currentRoomId = function () {
+    if (!sdk() || typeof sdk().room.getRoomId !== 'function') return Promise.resolve(null);
+    return Promise.resolve().then(function () { return sdk().room.getRoomId(); }).then(function (rr) {
+      var rid = rr && (rr.room_id != null ? rr.room_id : (rr.data && rr.data.room_id));
+      return rid != null && rid !== '' && /^[\w-]{1,40}$/.test(String(rid)) ? String(rid) : null;
+    }, function () { return null; });
+  };
+
+  function create(opts) {
+    opts = opts || {};
+    var o = {
+      heartbeatMs: opts.heartbeatMs || 5000,
+      timeoutMs: opts.timeoutMs || 20000,
+      reconnectWindowMs: opts.reconnectWindowMs != null ? opts.reconnectWindowMs : 60000,
+      helloEveryMs: opts.helloEveryMs || 1500,
+      joinTimeoutMs: opts.joinTimeoutMs || 9000,
+      pub: opts.pub !== false
+    };
+    var subs = { message: [], open: [], close: [], status: [] };
+    function on(k, fn) { subs[k].push(fn); return function () { var i = subs[k].indexOf(fn); if (i >= 0) subs[k].splice(i, 1); }; }
+    function emit(k, a, b) { subs[k].slice().forEach(function (fn) { safe(fn, a, b); }); }
+
+    var t = { id: Gravity.me.uid, code: null, isHost: false, hostId: null };
+    var started = false, closed = false;
+    var peers = {};      // host: uid -> {last}
+    var hostLast = 0, hostUp = false, downSince = 0;
+    var ep = Math.random().toString(36).slice(2, 10); // ホストとしての起動ごとの印（再読み込みで変わる）
+    var hostEp = null;                               // クライアント: 知っているホストの印
+    var hbTimer = null, retryTimer = null, joinWait = null;
+
+    function frame(to, type, d) {
+      return JSON.stringify({ p: PROTO, to: to, t: type, d: d === undefined ? null : d });
+    }
+    function raw(to, type, d) {
+      if (closed && type !== 'bye') return false;
+      var s = sdk(); if (!s) return false;
+      try {
+        Promise.resolve(s.room.sendMessage({ message: frame(to, type, d) })).then(null, function () {});
+        return true;
+      } catch (e) { return false; }
+    }
+
+    // ---- 受信
+    t._onSdk = function (payload) {
+      if (closed || !payload || typeof payload !== 'object') return;
+      var type = payload.type, data = payload.data;
+      if (!data || typeof data !== 'object') return;
+      var from = data.user_id == null ? '' : String(data.user_id).slice(0, 64);
+      if (!from || from === t.id) return; // 自分の送信がこちらにも届く環境でも無視
+      if (type === 'aitools_game_exitroom') { onExit(from); return; }
+      if (type !== 'aitools_game_sendmsg') return;
+      var m;
+      try { m = JSON.parse(data.msg_data); } catch (e) { return; }
+      if (!m || m.p !== PROTO) return;
+      var mine = m.to === t.id || m.to === '*' || (m.to === '*host' && t.isHost);
+      if (!mine) return;
+      if (t.isHost) onHostFrame(from, m); else onClientFrame(from, m);
+    };
+
+    function onHostFrame(from, m) {
+      if (m.t === 'hi') {
+        var isNew = !peers[from];
+        peers[from] = { last: Date.now() };
+        raw(from, 'hiok', { code: t.code, ep: ep });
+        if (isNew) emit('open', from);
+        return;
+      }
+      var p = peers[from];
+      if (!p) {
+        // まだ hi を受けていない人（ホストが再読み込みで戻った直後など）。送り主は SDK の user_id なので、そのまま受け入れる
+        if (m.t === 'bye') return;
+        p = peers[from] = { last: Date.now() };
+        emit('open', from);
+      }
+      p.last = Date.now();
+      if (m.t === 'm') emit('message', from, m.d);
+      else if (m.t === 'bye') { delete peers[from]; emit('close', from, 'bye'); }
+    }
+    function onClientFrame(from, m) {
+      if (m.t === 'hiok') {
+        var was = hostUp;
+        var newEp = m.d && m.d.ep ? String(m.d.ep) : null;
+        var restarted = !!(hostEp && newEp && newEp !== hostEp); // ホストが再読み込みして戻ってきた
+        t.hostId = from; hostLast = Date.now(); hostUp = true; downSince = 0;
+        if (newEp) hostEp = newEp;
+        if (joinWait) { var w = joinWait; joinWait = null; w(); return; }
+        if (!was || restarted) { emit('status', { type: 'reconnected' }); emit('open', from); }
+        return;
+      }
+      if (from !== t.hostId) return;
+      hostLast = Date.now();
+      if (m.t === 'who') { raw('*host', 'hi'); return; }
+      if (m.t === 'm') emit('message', from, m.d);
+      else if (m.t === 'bye') { hostUp = false; emit('close', from, 'bye'); }
+    }
+    function onExit(uid) {
+      if (t.isHost) {
+        if (peers[uid]) { delete peers[uid]; emit('close', uid, 'closed'); }
+      } else if (uid === t.hostId && hostUp) {
+        hostDown();
+      }
+    }
+    function hostDown() {
+      hostUp = false; downSince = Date.now();
+      emit('close', t.hostId, 'closed');
+      emit('status', { type: 'reconnecting', attempt: 1 });
+    }
+
+    // ---- 生存確認と、ホストへの入り直し
+    function startHeartbeat() {
+      if (hbTimer) return;
+      hbTimer = setInterval(function () {
+        if (closed) return;
+        var now = Date.now();
+        if (t.isHost) {
+          raw('*', 'ping');
+          Object.keys(peers).forEach(function (uid) {
+            if (now - peers[uid].last > o.timeoutMs) { delete peers[uid]; emit('close', uid, 'timeout'); }
+          });
+        } else if (hostUp) {
+          raw(t.hostId, 'ping');
+          if (now - hostLast > o.timeoutMs) hostDown();
+        } else if (downSince) {
+          raw('*host', 'hi'); // ホストが戻ってきたら hiok が返る
+          if (o.reconnectWindowMs && now - downSince > o.reconnectWindowMs) {
+            downSince = 0;
+            emit('status', { type: 'failed', fatal: false });
+            emit('close', t.hostId, 'lost');
+          }
+        }
+      }, Math.min(o.heartbeatMs, 3000));
+    }
+
+    function enterRoom(code) {
+      var s = sdk();
+      return Promise.resolve().then(function () { return s.room.join({ room_id: code }); }).then(function (res) {
+        if (ok(res)) return String((res.data && res.data.room_id != null) ? res.data.room_id : code);
+        // すでにその部屋にいる（再読み込み）なら、そのまま続ける
+        return Gravity.currentRoomId().then(function (cur) {
+          if (cur && cur === String(code)) return cur;
+          throw err('部屋が見つかりません（満員か、もう終わった部屋かも）');
+        });
+      });
+    }
+
+    t.host = function (code, hopts) {
+      if (started) return Promise.reject(err('host / join は1回だけ呼べます'));
+      if (!sdk()) return Promise.reject(err('GRAVITY のアプリの中で使えます'));
+      started = true; t.isHost = true; active = t; hook();
+      var strict = !!(hopts && hopts.strict);
+      var p = (strict && code)
+        ? enterRoom(String(code))
+        : Promise.resolve().then(function () { return sdk().room.create({ max_players: 2, room_permission: o.pub ? 0 : 1 }); }).then(function (res) {
+            if (!ok(res) || !res.data || res.data.room_id == null) throw err((res && res.errmsg) || '部屋を作れませんでした');
+            return String(res.data.room_id).slice(0, 40);
+          });
+      return p.then(function (rid) {
+        t.code = rid; t.hostId = t.id;
+        startHeartbeat();
+        raw('*', 'hiok', { code: rid, ep: ep }); // 再読み込みで戻ったホスト: 待っている人に知らせる
+        return { code: rid, peerId: t.id };
+      }, function (e) { started = false; t.isHost = false; throw e; });
+    };
+
+    t.join = function (code) {
+      if (started) return Promise.reject(err('host / join は1回だけ呼べます'));
+      if (!sdk()) return Promise.reject(err('GRAVITY のアプリの中で使えます'));
+      code = String(code == null ? '' : code).trim();
+      if (!/^[\w-]{1,40}$/.test(code)) return Promise.reject(err('ルームIDが正しくありません'));
+      started = true; active = t; hook();
+      return enterRoom(code).then(function (rid) {
+        t.code = rid;
+        return new Promise(function (resolve, reject) {
+          var tries = 0;
+          var giveUp = setTimeout(function () {
+            joinWait = null; clearInterval(iv);
+            reject(err('部屋が見つかりません（ホストがいないみたい）'));
+          }, o.joinTimeoutMs);
+          joinWait = function () {
+            clearTimeout(giveUp); clearInterval(iv);
+            startHeartbeat();
+            resolve({ code: rid, peerId: t.id, hostId: t.hostId });
+          };
+          var iv = setInterval(function () { if (++tries < 20) raw('*host', 'hi'); }, o.helloEveryMs);
+          raw('*host', 'hi');
+        });
+      }).then(null, function (e) { started = false; throw e; });
+    };
+
+    t.send = function (peerId, msg) { return raw(peerId, 'm', msg); };
+    t.broadcast = function (msg, except) {
+      if (!t.isHost) return t.send(t.hostId, msg) ? 1 : 0;
+      var n = 0;
+      Object.keys(peers).forEach(function (uid) { if (uid !== except && raw(uid, 'm', msg)) n++; });
+      return n;
+    };
+    t.onMessage = function (fn) { return on('message', fn); };
+    t.onPeerOpen = function (fn) { return on('open', fn); };
+    t.onPeerClose = function (fn) { return on('close', fn); };
+    t.onStatus = function (fn) { return on('status', fn); };
+    t.peers = function () { return Object.keys(peers); };
+    t.wake = function () { if (!t.isHost && !closed) raw('*host', 'hi'); };
+    t.close = function () {
+      if (closed) return;
+      raw(t.isHost ? '*' : (t.hostId || '*host'), 'bye');
+      closed = true;
+      if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      if (active === t) active = null;
+      var s = sdk();
+      if (s) { try { Promise.resolve(s.room.exit()).then(null, function () {}); } catch (e) { /* noop */ } }
+    };
+    if (G.document && G.addEventListener) {
+      try { G.document.addEventListener('visibilitychange', function () { if (G.document.visibilityState === 'visible') t.wake(); }); } catch (e) { /* noop */ }
+    }
+    return t;
+  }
+
+  TG.GravityTransport = { create: create, available: function () { return !!sdk(); } };
+})();
+
+</script>
 <script>/* ==== src/net/10_online.js ==== */
 /* TG.Net — オンライン対戦（ホスト権威型）
  *
@@ -5705,6 +6024,8 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       cpuDelay: opts.cpuDelay != null ? opts.cpuDelay : DEFAULTS.cpuDelay,
       reconnectTimeout: opts.reconnectTimeout != null ? opts.reconnectTimeout : DEFAULTS.reconnectTimeout
     };
+    // 部屋コードの形（PeerJS 版は4桁の数字。GRAVITY 版はルームIDなので英数字）
+    var codeRe = opts.codeRe || /^\d{4}$/;
     var tm = opts.timers || {
       setTimeout: function (f, ms) { return setTimeout(f, ms); },
       clearTimeout: function (h) { clearTimeout(h); }
@@ -5796,13 +6117,16 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         unsubs.push(tr.onMessage(bound(g, onHostMessage)));
         unsubs.push(tr.onPeerClose(bound(g, onHostPeerClose)));
         unsubs.push(tr.onStatus(bound(g, onHostStatus)));
+        if (restore && restore.state) {
+          // 部屋を開き直す前に盤面を戻しておく（戻ってきた人の hello がすぐ届いても受けられるように）
+          state = clone(restore.state);
+          for (var i = 1; i < seats.length; i++) if (!seats[i].isCPU && !seats[i].connected) onSeatDisconnected(i);
+        }
         return restore ? tr.host(restore.code, { strict: true }) : tr.host(opts.code);
       }).then(function (r) {
         if (g !== gen) throw err('キャンセルしました');
         code = r.code;
         if (restore && restore.state) {
-          state = clone(restore.state);
-          for (var i = 1; i < seats.length; i++) if (!seats[i].isCPU) onSeatDisconnected(i);
           makeHostSession();
           var sess = hostSession;
           emitLobby(); broadcastLobby();
@@ -6127,8 +6451,9 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     // =========================================================== CLIENT
     function join(roomCode, name) {
       if (role && !closed) return Promise.reject(err('すでに部屋に入っています'));
-      var c6 = String(roomCode == null ? '' : roomCode).replace(/\D/g, '');
-      if (!/^\d{4}$/.test(c6)) return Promise.reject(err('部屋コードは4桁の数字です'));
+      var c6 = String(roomCode == null ? '' : roomCode).trim();
+      if (!opts.codeRe) c6 = c6.replace(/\D/g, '');
+      if (!codeRe.test(c6)) return Promise.reject(err(opts.codeRe ? 'ルームIDが正しくありません' : '部屋コードは4桁の数字です'));
       resetAll();
       var g = ++gen;
       role = 'client';
@@ -6340,7 +6665,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
 
     // 再読み込みから戻る: 保存しておいた部屋にもう一度入る（ホストは同じコードで部屋を開き直す）
     function resume(snap) {
-      if (!snap || !/^\d{4}$/.test(String(snap.code || ''))) return Promise.reject(err('戻れる部屋がありません'));
+      if (!snap || !codeRe.test(String(snap.code || ''))) return Promise.reject(err('戻れる部屋がありません'));
       if (snap.role === 'host' && Array.isArray(snap.seats) && snap.seats.length) {
         var self = snap.seats.filter(function (st) { return st.self; })[0];
         return host(self ? self.name : 'ホスト', snap);
@@ -6482,12 +6807,18 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         var ss = (typeof window !== 'undefined') && window.sessionStorage;
         if (ss) { tok = ss.getItem('tagiron.netToken'); if (!tok) { tok = randToken(); ss.setItem('tagiron.netToken', tok); } }
       } catch (e) { tok = null; }
-      def = create({ token: tok || undefined, onPersist: function (snap) {
+      var gravity = G.TG_FLAVOR === 'gravity' && TG.GravityTransport && TG.GravityTransport.available();
+      if (gravity && TG.Gravity && TG.Gravity.me && TG.Gravity.me.uid) tok = 'g:' + TG.Gravity.me.uid; // GRAVITY のユーザーIDで同じ席に戻る
+      def = create({ token: tok || undefined,
+        codeRe: gravity ? /^[\w-]{1,40}$/ : undefined,
+        makeTransport: gravity ? function () { return TG.GravityTransport.create({ pub: TG.Net._pub !== false }); } : undefined,
+        onPersist: function (snap) {
         try {
           var ls = (typeof window !== 'undefined') && window.localStorage;
           if (!ls) return;
-          if (snap) ls.setItem('rojikodo.online', JSON.stringify({ at: Date.now(), snap: snap }));
-          else ls.removeItem('rojikodo.online');
+          var key = TG.Net.persistKey();
+          if (snap) ls.setItem(key, JSON.stringify({ at: Date.now(), snap: snap }));
+          else ls.removeItem(key);
         } catch (e) { /* 保存できなくても遊べる */ }
       } });
       def.onLobby(function (lb) { gLobby.slice().forEach(function (fn) { safeCall(fn, lb); }); });
@@ -6515,6 +6846,13 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     addCPU: function (level) { return safe(function () { return D().addCPU(level); }); },
     removeSeat: function (idx) { return safe(function () { return D().removeSeat(idx); }); },
     setRules: function (r) { return safe(function () { return D().setRules(r); }); },
+    // GRAVITY 版: 次に作る部屋を公開にするか
+    setPublic: function (b) { TG.Net._pub = b !== false; },
+    // 再読み込み用の保存場所（GRAVITY はユーザーごと）
+    persistKey: function () {
+      var uid = G.TG_FLAVOR === 'gravity' && TG.Gravity && TG.Gravity.me && TG.Gravity.me.uid;
+      return 'rojikodo.online' + (uid ? ':' + uid : '');
+    },
     resume: function (snap) { return safe(function () { return D().resume(snap); }); },
     start: function () { return safe(function () { return D().start(); }); },
     onStart: function (fn) { return addTo(gStart, fn); },
@@ -7244,7 +7582,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   var MODES = [
     { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと1対1で勝負' },
     { mode: 'hotseat', icon: '📱', title: 'ふたりで1台', desc: 'スマホを渡しあって2人で対戦' },
-    { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: '部屋コードで離れた人と遊ぶ' },
+    { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: G.TG_FLAVOR === 'gravity' ? '公開ルームからワンタップで参加' : '部屋コードで離れた人と遊ぶ' },
     { mode: 'practice', icon: '🔍', title: 'ひとり推理練習', desc: 'CPUの5枚をじっくり当てる' }
   ];
 
@@ -7434,8 +7772,10 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
   var PEER_WAIT_MS = 8000;
   var bootAt = Date.now();
   // 'ready' | 'loading'（PeerJS 読み込み中）| 'off'
+  function isGravity() { return G.TG_FLAVOR === 'gravity'; }
   function netState() {
     if (!TG.Net || typeof TG.Net.host !== 'function') return 'off';
+    if (isGravity()) return TG.Gravity && TG.Gravity.available() ? 'ready' : 'nogravity';
     var ok = TG.Transport ? !!TG.Transport.available : typeof G.Peer === 'function';
     if (ok) return 'ready';
     if (G.TG_PEER_FAILED) return 'off';
@@ -7466,6 +7806,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
 
   function setupOnline(body, foot, root, cleanup) {
     var st = netState();
+    if (isGravity()) { setupGravity(body, foot, root, cleanup, st); return; }
     if (st === 'loading') {
       // PeerJS を非同期で読み込み中 → 少し待って描き直す
       add(body, el('div', { class: 'home-card' },
@@ -7571,6 +7912,117 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
     ]);
   }
 
+  // ---------- GRAVITY 版のオンライン: 公開ルーム一覧からワンタップで参加・部屋を作る ----------
+  function setupGravity(body, foot, root, cleanup, st) {
+    if (st !== 'ready') {
+      add(body, el('div', { class: 'home-card home-card-warn' },
+        el('div', { class: 'home-card-title' }, '📱 オンライン対戦は GRAVITY のアプリの中で遊べます'),
+        el('div', { class: 'home-card-text' }, 'ここでは「CPU対戦」「ふたりで1台」「ひとり推理練習」で遊べるよ。')));
+      add(foot, el('button', { type: 'button', class: 'home-ghost', onclick: function () { tap(); show('home'); } }, 'ホームにもどる'));
+      return;
+    }
+    hookNet();
+    var busy = false, alive = true;
+    cleanup.push(function () { alive = false; });
+    var name = myName() || (TG.Gravity.me && TG.Gravity.me.name) || '';
+    var nameInp = nameInput(name, 'あなたの名前（8文字まで）', function (v) { name = v; setS('name', cleanName(v)); });
+    var pub = getS('roomPublic') !== false;
+    var status = el('div', { class: 'home-status', 'aria-live': 'polite' }, '');
+    var list = el('div', { class: 'home-rooms', role: 'list', 'aria-label': '公開ルーム' });
+    var refreshBtn = el('button', { type: 'button', class: 'home-rooms-ref', 'aria-label': '一覧を更新', onclick: function () { tap(); load(); } }, '↻ 更新');
+    var hostBtn = el('button', { type: 'button', class: 'home-primary', onclick: function () { doHost(); } }, '🏠 部屋を作る');
+    var idInp = el('input', { type: 'text', class: 'home-input home-id-input', placeholder: 'ルームID', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': 'ルームID' });
+    var idBtn = el('button', { type: 'button', class: 'home-secondary', disabled: true, onclick: function () { doJoin(idInp.value.trim()); } }, '入る');
+    idInp.addEventListener('input', function () { idBtn.disabled = busy || !/^[\w-]{1,40}$/.test(idInp.value.trim()); });
+
+    function needName() {
+      var n = cleanName(name);
+      if (!n) { toast('先に名前を入れてね'); nameInp.focus(); return null; }
+      return n;
+    }
+    function setBusy(b, text) {
+      busy = b;
+      hostBtn.disabled = b; nameInp.disabled = b; refreshBtn.disabled = b;
+      idBtn.disabled = b || !/^[\w-]{1,40}$/.test(idInp.value.trim());
+      Array.prototype.forEach.call(list.querySelectorAll('button'), function (x) { x.disabled = b || x.getAttribute('data-full') === '1'; });
+      status.textContent = text || '';
+    }
+    function fail(e, what) {
+      setBusy(false, '');
+      var msg = errText(e);
+      if (TG.UI.modal) {
+        var c = TG.UI.modal({ title: what + 'できませんでした', body: el('div', { class: 'home-card-text' }, msg),
+          actions: [{ label: 'OK', primary: true, onClick: function () { if (c) c(); } }] });
+      } else toast(what + 'できませんでした：' + msg);
+      load();
+    }
+    function doHost() {
+      tap();
+      var n = needName(); if (!n || busy) return;
+      resetNet(); net.myName = n;
+      if (TG.Net.setPublic) TG.Net.setPublic(pub);
+      setBusy(true, '部屋を準備しています…');
+      Promise.resolve(TG.Net.host(n)).then(function (r) {
+        setBusy(false, '');
+        show('lobby', { code: r && r.code });
+      }, function (e) { fail(e, '部屋を作'); });
+    }
+    function doJoin(id) {
+      tap();
+      var n = needName(); if (!n || busy || !id) return;
+      resetNet(); net.myName = n;
+      setBusy(true, '部屋に入っています…');
+      Promise.resolve(TG.Net.join(id, n)).then(function () {
+        setBusy(false, '');
+        show('lobby', { code: id });
+      }, function (e) { fail(e, '部屋に入'); });
+    }
+    function load() {
+      list.textContent = '';
+      add(list, el('div', { class: 'home-rooms-empty' }, '読み込み中…'));
+      TG.Gravity.listRooms().then(function (rooms) {
+        if (!alive) return;
+        list.textContent = '';
+        if (!rooms.length) {
+          add(list, el('div', { class: 'home-rooms-empty' }, 'いま入れる公開ルームはありません。', el('br'), '自分で部屋を作ってみよう！'));
+          return;
+        }
+        rooms.forEach(function (r) {
+          add(list, el('div', { class: 'home-room', role: 'listitem' },
+            el('div', { class: 'home-room-info' },
+              el('div', { class: 'home-room-name' }, 'ルーム ' + r.id),
+              el('div', { class: 'home-room-meta' }, (r.full ? '満員 ' : '待っています ') + r.count + '/' + r.max + '人')),
+            el('button', { type: 'button', class: 'home-room-join', 'data-full': r.full ? '1' : '0', disabled: r.full || busy ? true : null,
+              onclick: function () { doJoin(r.id); } }, r.full ? '満員' : '参加')));
+        });
+      }, function () {
+        if (!alive) return;
+        list.textContent = '';
+        add(list, el('div', { class: 'home-rooms-empty' }, '一覧を読み込めませんでした。「↻ 更新」を押してね'));
+      });
+    }
+    var timer = setInterval(function () { if (alive && !busy) load(); }, 8000);
+    cleanup.push(function () { clearInterval(timer); });
+
+    add(body, [
+      el('div', { class: 'home-label' }, 'あなたの名前'),
+      nameInp,
+      el('div', { class: 'home-rooms-head' }, el('div', { class: 'home-label' }, '🌐 公開ルーム（タップで参加）'), refreshBtn),
+      list,
+      el('div', { class: 'home-card home-online-box home-gv-host' },
+        el('div', { class: 'home-rule-row' },
+          el('div', { class: 'home-rule-name' }, '部屋の公開'),
+          segmented([{ value: true, label: '公開', sub: '一覧に出る' }, { value: false, label: '非公開', sub: 'IDで招待' }], pub,
+            function (v) { pub = v; setS('roomPublic', v); })),
+        hostBtn),
+      el('details', { class: 'home-gv-id' },
+        el('summary', null, 'ルームIDで入る'),
+        el('div', { class: 'home-code-row' }, idInp, idBtn)),
+      status
+    ]);
+    load();
+  }
+
   function mountSetup(root, params) {
     var mode = (params && params.mode) || 'cpu';
     var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 ふたりで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
@@ -7663,7 +8115,9 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
     function render() {
       var c = code();
       codeBox.textContent = '';
-      add(codeBox, c ? c.split('').map(function (d) { return el('span', { class: 'home-code-digit' }, d); }) : el('span', { class: 'home-code-wait' }, '準備中…'));
+      add(codeBox, !c ? el('span', { class: 'home-code-wait' }, '準備中…')
+        : /^\d{4}$/.test(c) ? c.split('').map(function (d) { return el('span', { class: 'home-code-digit' }, d); })
+        : el('span', { class: 'home-code-long' }, c));
       copyBtn.disabled = !c;
 
       var players = info.players || [];
@@ -7758,7 +8212,7 @@ var G = (typeof window !== 'undefined' ? window : globalThis); var TG = G.TG = G
       topBar('🌐 待合室', leave),
       el('div', { class: 'home-body' },
         el('div', { class: 'home-card home-lobby-codecard' },
-          el('div', { class: 'home-label' }, '部屋コード'),
+          el('div', { class: 'home-label' }, isGravity() ? 'ルームID' : '部屋コード'),
           el('div', { class: 'home-lobby-coderow' }, codeBox, copyBtn)),
         el('div', { class: 'home-label' }, '参加者（2人）'),
         list, hint, rulesWrap),
@@ -10971,22 +11425,43 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       }
     } catch (e) { log('[main] Net.onStart エラー', e); }
     show('home');
-    tryResume();
+    var gw = typeof window !== 'undefined' && window.TG_FLAVOR === 'gravity' && TG.Gravity && fn(TG.Gravity, 'init');
+    if (gw) {
+      // GRAVITY: ユーザー情報（ID・名前）を読んでから、続き or 招待された部屋へ
+      TG.Gravity.init().then(function () { if (!tryResume()) joinInvitedRoom(); }, function () { tryResume(); });
+    } else {
+      tryResume();
+    }
   }
   App.boot = boot;
+
+  // GRAVITY: 招待リンクなどで部屋の中から開かれた → そのまま入る
+  function joinInvitedRoom() {
+    if (!TG.Gravity || !fn(TG.Gravity, 'currentRoomId') || !TG.Net) return;
+    TG.Gravity.currentRoomId().then(function (rid) {
+      if (!rid || App.session) return;
+      var name = '';
+      try { name = (TG.UI.settings.get('name') || '') || (TG.Gravity.me && TG.Gravity.me.name) || 'ゲスト'; } catch (e) { name = 'ゲスト'; }
+      toast('招待された部屋に入ります…');
+      Promise.resolve(TG.Net.join(rid, name)).then(function () { show('lobby', { code: rid }); }, function () {
+        toast('自動で入れませんでした。「オンライン対戦」の一覧から入ってね');
+      });
+    });
+  }
 
   // 再読み込み・アプリの再起動のあと、遊んでいたゲームにもどる
   function tryResume() {
     var r = lsGet(RESUME_KEY);
     if (r && r.kind === 'local' && r.snap && r.opts && Date.now() - (r.at || 0) < RESUME_MAX_AGE) {
       var ss = App.start(Object.assign({}, r.opts, { restore: r.snap }));
-      if (ss) { toast('前回の続きから再開しました'); return; }
+      if (ss) { toast('前回の続きから再開しました'); return true; }
       lsSet(RESUME_KEY, null);
     }
-    var o = lsGet('rojikodo.online');
+    var OKEY = TG.Net && fn(TG.Net, 'persistKey') ? TG.Net.persistKey() : 'rojikodo.online';
+    var o = lsGet(OKEY);
     if (!o || !o.snap || Date.now() - (o.at || 0) > 10 * 60 * 1000 || !TG.Net || !fn(TG.Net, 'resume')) {
-      if (o) lsSet('rojikodo.online', null);
-      return;
+      if (o) lsSet(OKEY, null);
+      return false;
     }
     var U = ui();
     var close = null, cancelled = false;
@@ -10998,7 +11473,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         actions: [{ label: 'やめる', onClick: function () {
           cancelled = true;
           try { TG.Net.leave(); } catch (e) {}
-          lsSet('rojikodo.online', null);
+          lsSet(OKEY, null);
           if (close) close();
         } }]
       });
@@ -11014,9 +11489,10 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }, function (e) {
       if (cancelled) return;
       done();
-      lsSet('rojikodo.online', null);
+      lsSet(OKEY, null);
       toast('前の部屋にもどれませんでした' + (e && e.message ? '（' + e.message + '）' : ''));
     });
+    return true;
   }
   App.tryResume = tryResume;
 

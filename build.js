@@ -63,6 +63,13 @@ function build(opts) {
   }).join('\n');
   warnings.forEach(function (w) { console.warn('[build] 警告: ' + w); });
 
+  // GRAVITY 版: PeerJS の代わりに GRAVITY の AgentSDK を読み込み、TG_FLAVOR を立てる
+  if (opts.flavor === 'gravity') {
+    tpl = tpl.replace(/<script[^>]*peerjs[^>]*><\/script>/i, function () {
+      return '<script>window.TG_FLAVOR = \'gravity\';</script>\n<script src="https://cdn.gravity.place/fe/sdk/index-1.0.2.min.js"></script>';
+    });
+    if (tpl.indexOf("TG_FLAVOR") < 0) throw new Error('template.html の PeerJS の script タグが見つからないので GRAVITY 版にできません');
+  }
   // 関数で置換（$& などの特殊パターンを無効化）
   var html = tpl.replace('<!--CSS-->', function () { return css; })
                 .replace('<!--JS-->', function () { return js; });
@@ -77,5 +84,8 @@ function build(opts) {
 
 module.exports = build;
 if (require.main === module) {
-  try { build(); } catch (e) { console.error('[build] エラー: ' + e.message); process.exitCode = 1; }
+  try {
+    build();
+    build({ flavor: 'gravity', out: path.join(ROOT, 'dist', 'rojikodo-gravity.html') });
+  } catch (e) { console.error('[build] エラー: ' + e.message); process.exitCode = 1; }
 }

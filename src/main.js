@@ -268,22 +268,43 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
       }
     } catch (e) { log('[main] Net.onStart エラー', e); }
     show('home');
-    tryResume();
+    var gw = typeof window !== 'undefined' && window.TG_FLAVOR === 'gravity' && TG.Gravity && fn(TG.Gravity, 'init');
+    if (gw) {
+      // GRAVITY: ユーザー情報（ID・名前）を読んでから、続き or 招待された部屋へ
+      TG.Gravity.init().then(function () { if (!tryResume()) joinInvitedRoom(); }, function () { tryResume(); });
+    } else {
+      tryResume();
+    }
   }
   App.boot = boot;
+
+  // GRAVITY: 招待リンクなどで部屋の中から開かれた → そのまま入る
+  function joinInvitedRoom() {
+    if (!TG.Gravity || !fn(TG.Gravity, 'currentRoomId') || !TG.Net) return;
+    TG.Gravity.currentRoomId().then(function (rid) {
+      if (!rid || App.session) return;
+      var name = '';
+      try { name = (TG.UI.settings.get('name') || '') || (TG.Gravity.me && TG.Gravity.me.name) || 'ゲスト'; } catch (e) { name = 'ゲスト'; }
+      toast('招待された部屋に入ります…');
+      Promise.resolve(TG.Net.join(rid, name)).then(function () { show('lobby', { code: rid }); }, function () {
+        toast('自動で入れませんでした。「オンライン対戦」の一覧から入ってね');
+      });
+    });
+  }
 
   // 再読み込み・アプリの再起動のあと、遊んでいたゲームにもどる
   function tryResume() {
     var r = lsGet(RESUME_KEY);
     if (r && r.kind === 'local' && r.snap && r.opts && Date.now() - (r.at || 0) < RESUME_MAX_AGE) {
       var ss = App.start(Object.assign({}, r.opts, { restore: r.snap }));
-      if (ss) { toast('前回の続きから再開しました'); return; }
+      if (ss) { toast('前回の続きから再開しました'); return true; }
       lsSet(RESUME_KEY, null);
     }
-    var o = lsGet('rojikodo.online');
+    var OKEY = TG.Net && fn(TG.Net, 'persistKey') ? TG.Net.persistKey() : 'rojikodo.online';
+    var o = lsGet(OKEY);
     if (!o || !o.snap || Date.now() - (o.at || 0) > 10 * 60 * 1000 || !TG.Net || !fn(TG.Net, 'resume')) {
-      if (o) lsSet('rojikodo.online', null);
-      return;
+      if (o) lsSet(OKEY, null);
+      return false;
     }
     var U = ui();
     var close = null, cancelled = false;
@@ -295,7 +316,7 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
         actions: [{ label: 'やめる', onClick: function () {
           cancelled = true;
           try { TG.Net.leave(); } catch (e) {}
-          lsSet('rojikodo.online', null);
+          lsSet(OKEY, null);
           if (close) close();
         } }]
       });
@@ -311,9 +332,10 @@ var TG = (typeof window !== 'undefined' ? window : globalThis).TG = (typeof wind
     }, function (e) {
       if (cancelled) return;
       done();
-      lsSet('rojikodo.online', null);
+      lsSet(OKEY, null);
       toast('前の部屋にもどれませんでした' + (e && e.message ? '（' + e.message + '）' : ''));
     });
+    return true;
   }
   App.tryResume = tryResume;
 

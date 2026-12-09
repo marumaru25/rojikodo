@@ -348,3 +348,20 @@
   .home-lobby .home-lobby-hint { margin: 0; }
 }
 .home-lobby .home-rule-row .home-seg-btn { justify-content: center; }
+
+/* ==== GRAVITY 版: 公開ルーム一覧 ==== */
+.home-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-rooms-ref { min-height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 700; font-size: 14px; }
+.home-rooms { display: flex; flex-direction: column; gap: 6px; max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.home-rooms-empty { padding: 14px 10px; text-align: center; font-size: 14px; opacity: .75; line-height: 1.5; border-radius: 12px; border: 2px dashed rgba(255,255,255,.15); }
+.home-room { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--h-panel, rgba(255,255,255,.06)); }
+.home-room-info { flex: 1; min-width: 0; }
+.home-room-name { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-room-meta { font-size: 12px; opacity: .75; }
+.home-room-join { flex: none; min-height: 44px; min-width: 76px; padding: 0 16px; border-radius: 999px; background: var(--accent, #e2b35a); color: #2a1e05; font-weight: 900; font-size: 16px; }
+.home-room-join:disabled { background: rgba(255,255,255,.12); color: rgba(255,255,255,.6); }
+.home-gv-host { gap: 8px; }
+.home-gv-host .home-seg-sub { font-size: 11px; }
+.home-gv-id summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; opacity: .85; cursor: pointer; }
+.home-gv-id .home-code-row { margin-top: 4px; }
+.home-code-long { font-size: 22px; font-weight: 900; letter-spacing: .04em; padding: 6px 14px; border-radius: 10px; background: #fff8e8; color: #1b2340; word-break: break-all; }

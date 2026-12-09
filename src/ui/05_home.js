@@ -142,7 +142,7 @@
   var MODES = [
     { mode: 'cpu', icon: '🤖', title: 'CPU対戦', desc: 'コンピューターと1対1で勝負' },
     { mode: 'hotseat', icon: '📱', title: 'ふたりで1台', desc: 'スマホを渡しあって2人で対戦' },
-    { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: '部屋コードで離れた人と遊ぶ' },
+    { mode: 'online', icon: '🌐', title: 'オンライン対戦', desc: G.TG_FLAVOR === 'gravity' ? '公開ルームからワンタップで参加' : '部屋コードで離れた人と遊ぶ' },
     { mode: 'practice', icon: '🔍', title: 'ひとり推理練習', desc: 'CPUの5枚をじっくり当てる' }
   ];
 
@@ -332,8 +332,10 @@
   var PEER_WAIT_MS = 8000;
   var bootAt = Date.now();
   // 'ready' | 'loading'（PeerJS 読み込み中）| 'off'
+  function isGravity() { return G.TG_FLAVOR === 'gravity'; }
   function netState() {
     if (!TG.Net || typeof TG.Net.host !== 'function') return 'off';
+    if (isGravity()) return TG.Gravity && TG.Gravity.available() ? 'ready' : 'nogravity';
     var ok = TG.Transport ? !!TG.Transport.available : typeof G.Peer === 'function';
     if (ok) return 'ready';
     if (G.TG_PEER_FAILED) return 'off';
@@ -364,6 +366,7 @@
 
   function setupOnline(body, foot, root, cleanup) {
     var st = netState();
+    if (isGravity()) { setupGravity(body, foot, root, cleanup, st); return; }
     if (st === 'loading') {
       // PeerJS を非同期で読み込み中 → 少し待って描き直す
       add(body, el('div', { class: 'home-card' },
@@ -469,6 +472,117 @@
     ]);
   }
 
+  // ---------- GRAVITY 版のオンライン: 公開ルーム一覧からワンタップで参加・部屋を作る ----------
+  function setupGravity(body, foot, root, cleanup, st) {
+    if (st !== 'ready') {
+      add(body, el('div', { class: 'home-card home-card-warn' },
+        el('div', { class: 'home-card-title' }, '📱 オンライン対戦は GRAVITY のアプリの中で遊べます'),
+        el('div', { class: 'home-card-text' }, 'ここでは「CPU対戦」「ふたりで1台」「ひとり推理練習」で遊べるよ。')));
+      add(foot, el('button', { type: 'button', class: 'home-ghost', onclick: function () { tap(); show('home'); } }, 'ホームにもどる'));
+      return;
+    }
+    hookNet();
+    var busy = false, alive = true;
+    cleanup.push(function () { alive = false; });
+    var name = myName() || (TG.Gravity.me && TG.Gravity.me.name) || '';
+    var nameInp = nameInput(name, 'あなたの名前（8文字まで）', function (v) { name = v; setS('name', cleanName(v)); });
+    var pub = getS('roomPublic') !== false;
+    var status = el('div', { class: 'home-status', 'aria-live': 'polite' }, '');
+    var list = el('div', { class: 'home-rooms', role: 'list', 'aria-label': '公開ルーム' });
+    var refreshBtn = el('button', { type: 'button', class: 'home-rooms-ref', 'aria-label': '一覧を更新', onclick: function () { tap(); load(); } }, '↻ 更新');
+    var hostBtn = el('button', { type: 'button', class: 'home-primary', onclick: function () { doHost(); } }, '🏠 部屋を作る');
+    var idInp = el('input', { type: 'text', class: 'home-input home-id-input', placeholder: 'ルームID', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': 'ルームID' });
+    var idBtn = el('button', { type: 'button', class: 'home-secondary', disabled: true, onclick: function () { doJoin(idInp.value.trim()); } }, '入る');
+    idInp.addEventListener('input', function () { idBtn.disabled = busy || !/^[\w-]{1,40}$/.test(idInp.value.trim()); });
+
+    function needName() {
+      var n = cleanName(name);
+      if (!n) { toast('先に名前を入れてね'); nameInp.focus(); return null; }
+      return n;
+    }
+    function setBusy(b, text) {
+      busy = b;
+      hostBtn.disabled = b; nameInp.disabled = b; refreshBtn.disabled = b;
+      idBtn.disabled = b || !/^[\w-]{1,40}$/.test(idInp.value.trim());
+      Array.prototype.forEach.call(list.querySelectorAll('button'), function (x) { x.disabled = b || x.getAttribute('data-full') === '1'; });
+      status.textContent = text || '';
+    }
+    function fail(e, what) {
+      setBusy(false, '');
+      var msg = errText(e);
+      if (TG.UI.modal) {
+        var c = TG.UI.modal({ title: what + 'できませんでした', body: el('div', { class: 'home-card-text' }, msg),
+          actions: [{ label: 'OK', primary: true, onClick: function () { if (c) c(); } }] });
+      } else toast(what + 'できませんでした：' + msg);
+      load();
+    }
+    function doHost() {
+      tap();
+      var n = needName(); if (!n || busy) return;
+      resetNet(); net.myName = n;
+      if (TG.Net.setPublic) TG.Net.setPublic(pub);
+      setBusy(true, '部屋を準備しています…');
+      Promise.resolve(TG.Net.host(n)).then(function (r) {
+        setBusy(false, '');
+        show('lobby', { code: r && r.code });
+      }, function (e) { fail(e, '部屋を作'); });
+    }
+    function doJoin(id) {
+      tap();
+      var n = needName(); if (!n || busy || !id) return;
+      resetNet(); net.myName = n;
+      setBusy(true, '部屋に入っています…');
+      Promise.resolve(TG.Net.join(id, n)).then(function () {
+        setBusy(false, '');
+        show('lobby', { code: id });
+      }, function (e) { fail(e, '部屋に入'); });
+    }
+    function load() {
+      list.textContent = '';
+      add(list, el('div', { class: 'home-rooms-empty' }, '読み込み中…'));
+      TG.Gravity.listRooms().then(function (rooms) {
+        if (!alive) return;
+        list.textContent = '';
+        if (!rooms.length) {
+          add(list, el('div', { class: 'home-rooms-empty' }, 'いま入れる公開ルームはありません。', el('br'), '自分で部屋を作ってみよう！'));
+          return;
+        }
+        rooms.forEach(function (r) {
+          add(list, el('div', { class: 'home-room', role: 'listitem' },
+            el('div', { class: 'home-room-info' },
+              el('div', { class: 'home-room-name' }, 'ルーム ' + r.id),
+              el('div', { class: 'home-room-meta' }, (r.full ? '満員 ' : '待っています ') + r.count + '/' + r.max + '人')),
+            el('button', { type: 'button', class: 'home-room-join', 'data-full': r.full ? '1' : '0', disabled: r.full || busy ? true : null,
+              onclick: function () { doJoin(r.id); } }, r.full ? '満員' : '参加')));
+        });
+      }, function () {
+        if (!alive) return;
+        list.textContent = '';
+        add(list, el('div', { class: 'home-rooms-empty' }, '一覧を読み込めませんでした。「↻ 更新」を押してね'));
+      });
+    }
+    var timer = setInterval(function () { if (alive && !busy) load(); }, 8000);
+    cleanup.push(function () { clearInterval(timer); });
+
+    add(body, [
+      el('div', { class: 'home-label' }, 'あなたの名前'),
+      nameInp,
+      el('div', { class: 'home-rooms-head' }, el('div', { class: 'home-label' }, '🌐 公開ルーム（タップで参加）'), refreshBtn),
+      list,
+      el('div', { class: 'home-card home-online-box home-gv-host' },
+        el('div', { class: 'home-rule-row' },
+          el('div', { class: 'home-rule-name' }, '部屋の公開'),
+          segmented([{ value: true, label: '公開', sub: '一覧に出る' }, { value: false, label: '非公開', sub: 'IDで招待' }], pub,
+            function (v) { pub = v; setS('roomPublic', v); })),
+        hostBtn),
+      el('details', { class: 'home-gv-id' },
+        el('summary', null, 'ルームIDで入る'),
+        el('div', { class: 'home-code-row' }, idInp, idBtn)),
+      status
+    ]);
+    load();
+  }
+
   function mountSetup(root, params) {
     var mode = (params && params.mode) || 'cpu';
     var titles = { cpu: '🤖 CPU対戦', hotseat: '📱 ふたりで1台', online: '🌐 オンライン対戦', practice: '🔍 ひとり推理練習' };
@@ -561,7 +675,9 @@
     function render() {
       var c = code();
       codeBox.textContent = '';
-      add(codeBox, c ? c.split('').map(function (d) { return el('span', { class: 'home-code-digit' }, d); }) : el('span', { class: 'home-code-wait' }, '準備中…'));
+      add(codeBox, !c ? el('span', { class: 'home-code-wait' }, '準備中…')
+        : /^\d{4}$/.test(c) ? c.split('').map(function (d) { return el('span', { class: 'home-code-digit' }, d); })
+        : el('span', { class: 'home-code-long' }, c));
       copyBtn.disabled = !c;
 
       var players = info.players || [];
@@ -656,7 +772,7 @@
       topBar('🌐 待合室', leave),
       el('div', { class: 'home-body' },
         el('div', { class: 'home-card home-lobby-codecard' },
-          el('div', { class: 'home-label' }, '部屋コード'),
+          el('div', { class: 'home-label' }, isGravity() ? 'ルームID' : '部屋コード'),
           el('div', { class: 'home-lobby-coderow' }, codeBox, copyBtn)),
         el('div', { class: 'home-label' }, '参加者（2人）'),
         list, hint, rulesWrap),
